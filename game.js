@@ -8,7 +8,6 @@ function resizeCanvas() {
   canvas.width = Math.round(bounds.width * scale);
   canvas.height = Math.round(bounds.height * scale);
   context.setTransform(scale, 0, 0, scale, 0, 0);
-
   drawEnvironment();
 }
 
@@ -17,23 +16,260 @@ function drawEnvironment() {
   const height = canvas.clientHeight;
 
   context.clearRect(0, 0, width, height);
+  drawLoftBackWall(width, height);
+  drawWoodenBeams(width, height);
+  drawWindows(width, height);
+  drawHangingTapestries(width, height);
+  drawSideLooms(width, height);
+  drawThreadShelves(width, height);
 
-  context.fillStyle = "#4a4f42";
+  const roadTop = height * 0.23;
+  const roadBottom = height * 0.88;
+  const topWidth = width * 0.38;
+  const bottomWidth = width * 0.82;
+
+  drawRaceTrack(width, height, roadTop, roadBottom, topWidth, bottomWidth);
+  drawTrackDetails(width, height, roadTop, roadBottom, topWidth, bottomWidth);
+}
+
+function drawLoftBackWall(width, height) {
+  const gradient = context.createLinearGradient(0, 0, 0, height);
+  gradient.addColorStop(0, "#6a4a38");
+  gradient.addColorStop(0.55, "#7a573e");
+  gradient.addColorStop(1, "#4b372d");
+  context.fillStyle = gradient;
   context.fillRect(0, 0, width, height);
 
-  const roadTop = height * 0.18;
-  const roadBottom = height * 0.82;
-  const topWidth = width * 0.34;
-  const bottomWidth = width * 0.78;
+  context.strokeStyle = "rgba(60, 38, 27, 0.38)";
+  context.lineWidth = 2;
+  for (let y = 20; y < height * 0.9; y += 58) {
+    context.beginPath();
+    context.moveTo(0, y);
+    context.lineTo(width, y + Math.sin(y) * 3);
+    context.stroke();
+  }
+}
 
+function drawWoodenBeams(width, height) {
+  context.fillStyle = "#3d291f";
+  context.fillRect(0, 0, width, height * 0.045);
+  context.fillRect(0, height * 0.21, width, height * 0.018);
+
+  const beamWidth = Math.max(12, width * 0.018);
+  context.fillStyle = "#503426";
+  context.fillRect(width * 0.08, 0, beamWidth, height * 0.78);
+  context.fillRect(width * 0.92 - beamWidth, 0, beamWidth, height * 0.78);
+
+  context.fillStyle = "#6e4a32";
+  context.fillRect(width * 0.08 + beamWidth * 0.2, 0, beamWidth * 0.25, height * 0.78);
+  context.fillRect(width * 0.92 - beamWidth * 0.8, 0, beamWidth * 0.25, height * 0.78);
+
+  context.strokeStyle = "#2e211a";
+  context.lineWidth = 3;
+  context.beginPath();
+  context.moveTo(width * 0.08 + beamWidth, height * 0.22);
+  context.lineTo(width * 0.28, height * 0.04);
+  context.moveTo(width * 0.92 - beamWidth, height * 0.22);
+  context.lineTo(width * 0.72, height * 0.04);
+  context.stroke();
+}
+
+function drawWindows(width, height) {
+  const windowWidth = width * 0.105;
+  const windowHeight = height * 0.17;
+  const y = height * 0.075;
+
+  [width * 0.22, width * 0.68].forEach((x) => {
+    context.fillStyle = "#37291f";
+    context.fillRect(x - 8, y - 8, windowWidth + 16, windowHeight + 16);
+
+    const sky = context.createLinearGradient(0, y, 0, y + windowHeight);
+    sky.addColorStop(0, "#8fbbca");
+    sky.addColorStop(1, "#d6b88b");
+    context.fillStyle = sky;
+    context.fillRect(x, y, windowWidth, windowHeight);
+
+    context.strokeStyle = "#d7c18a";
+    context.lineWidth = 5;
+    context.beginPath();
+    context.moveTo(x + windowWidth / 2, y);
+    context.lineTo(x + windowWidth / 2, y + windowHeight);
+    context.moveTo(x, y + windowHeight / 2);
+    context.lineTo(x + windowWidth, y + windowHeight / 2);
+    context.stroke();
+  });
+}
+
+function drawHangingTapestries(width, height) {
+  const pieces = [
+    { x: 0.015, y: 0.29, w: 0.065, h: 0.28, colors: ["#b84f43", "#e0b65a", "#4f7e68"] },
+    { x: 0.91, y: 0.29, w: 0.065, h: 0.28, colors: ["#66509a", "#dc8a55", "#5b9076"] },
+  ];
+
+  pieces.forEach((piece) => {
+    const x = width * piece.x;
+    const y = height * piece.y;
+    const w = width * piece.w;
+    const h = height * piece.h;
+
+    context.fillStyle = "#3d2b20";
+    context.fillRect(x - 4, y - 8, w + 8, 8);
+    context.fillStyle = "#b18b56";
+    context.fillRect(x, y, w, h);
+
+    piece.colors.forEach((color, index) => {
+      context.fillStyle = color;
+      context.fillRect(x + index * w * 0.31, y, w * 0.27, h);
+    });
+
+    context.strokeStyle = "rgba(255, 232, 168, 0.7)";
+    context.lineWidth = 2;
+    for (let line = 10; line < h; line += 14) {
+      context.beginPath();
+      context.moveTo(x + 4, y + line);
+      context.lineTo(x + w - 4, y + line + Math.sin(line) * 3);
+      context.stroke();
+    }
+
+    context.fillStyle = "#d6bd75";
+    for (let fringe = 4; fringe < w; fringe += 8) {
+      context.fillRect(x + fringe, y + h, 3, 10);
+    }
+  });
+}
+
+function drawSideLooms(width, height) {
+  [
+    { x: width * 0.02, scale: 1 },
+    { x: width * 0.98, scale: -1 },
+  ].forEach((loom) => {
+    context.save();
+    context.translate(loom.x, height * 0.48);
+    context.scale(loom.scale, 1);
+
+    const loomWidth = width * 0.12;
+    const loomHeight = height * 0.36;
+    context.fillStyle = "#4a3021";
+    context.fillRect(0, 0, 10, loomHeight);
+    context.fillRect(loomWidth - 10, 0, 10, loomHeight);
+    context.fillRect(0, loomHeight * 0.1, loomWidth, 10);
+    context.fillRect(0, loomHeight * 0.82, loomWidth, 12);
+
+    context.fillStyle = "#b74e49";
+    context.fillRect(loomWidth * 0.12, loomHeight * 0.2, loomWidth * 0.76, loomHeight * 0.45);
+    context.fillStyle = "#dfb45d";
+    context.fillRect(loomWidth * 0.12, loomHeight * 0.28, loomWidth * 0.76, loomHeight * 0.14);
+    context.fillStyle = "#557a68";
+    context.fillRect(loomWidth * 0.12, loomHeight * 0.46, loomWidth * 0.76, loomHeight * 0.12);
+
+    context.strokeStyle = "#e9cf8a";
+    context.lineWidth = 2;
+    for (let i = 14; i < loomWidth - 10; i += 12) {
+      context.beginPath();
+      context.moveTo(i, loomHeight * 0.2);
+      context.lineTo(i + 4, loomHeight * 0.65);
+      context.stroke();
+    }
+    context.restore();
+  });
+}
+
+function drawThreadShelves(width, height) {
+  const y = height * 0.19;
+  context.fillStyle = "#3c291f";
+  context.fillRect(width * 0.39, y, width * 0.22, 9);
+
+  const colors = ["#ca5a50", "#dfad55", "#4e8272", "#7862a1", "#d6818d", "#6682b8"];
+  const totalWidth = width * 0.19;
+  const startX = width * 0.405;
+
+  colors.forEach((color, index) => {
+    const x = startX + index * totalWidth / colors.length;
+    context.fillStyle = "#7a4d2e";
+    context.fillRect(x - 2, y - 20, 8, 20);
+    context.fillStyle = color;
+    context.beginPath();
+    context.ellipse(x + 2, y - 24, 8, 12, 0, 0, Math.PI * 2);
+    context.fill();
+  });
+}
+
+function drawRaceTrack(width, height, roadTop, roadBottom, topWidth, bottomWidth) {
   context.beginPath();
   context.moveTo(width / 2 - topWidth / 2, roadTop);
   context.lineTo(width / 2 + topWidth / 2, roadTop);
   context.lineTo(width / 2 + bottomWidth / 2, roadBottom);
   context.lineTo(width / 2 - bottomWidth / 2, roadBottom);
   context.closePath();
-  context.fillStyle = "#373943";
+  context.fillStyle = "#302d35";
   context.fill();
+
+  context.strokeStyle = "#d0b36f";
+  context.lineWidth = 8;
+  context.beginPath();
+  context.moveTo(width / 2 - topWidth / 2, roadTop);
+  context.lineTo(width / 2 - bottomWidth / 2, roadBottom);
+  context.moveTo(width / 2 + topWidth / 2, roadTop);
+  context.lineTo(width / 2 + bottomWidth / 2, roadBottom);
+  context.stroke();
+
+  context.strokeStyle = "rgba(239, 222, 174, 0.7)";
+  context.lineWidth = 3;
+  context.setLineDash([20, 18]);
+  context.beginPath();
+  context.moveTo(width / 2 - topWidth * 0.17, roadTop);
+  context.lineTo(width / 2 - bottomWidth * 0.17, roadBottom);
+  context.moveTo(width / 2 + topWidth * 0.17, roadTop);
+  context.lineTo(width / 2 + bottomWidth * 0.17, roadBottom);
+  context.stroke();
+  context.setLineDash([]);
+}
+
+function drawTrackDetails(width, height, roadTop, roadBottom, topWidth, bottomWidth) {
+  drawCheckeredBanner(width, roadTop);
+
+  const markerCount = 3;
+  for (let i = 0; i < markerCount; i++) {
+    const y = roadTop + (roadBottom - roadTop) * (0.42 + i * 0.18);
+    const roadWidthAtY = topWidth + (bottomWidth - topWidth) * ((y - roadTop) / (roadBottom - roadTop));
+    const left = width / 2 - roadWidthAtY / 2 + 12;
+    const right = width / 2 + roadWidthAtY / 2 - 12;
+    drawSpool(left, y, i);
+    drawSpool(right, y, i + 1);
+  }
+
+  context.fillStyle = "#d0b36f";
+  context.font = "700 12px Arial";
+  context.textAlign = "center";
+  context.fillText("LOFT START", width / 2, roadTop - 10);
+}
+
+function drawCheckeredBanner(width, roadTop) {
+  const bannerWidth = width * 0.22;
+  const squareSize = 12;
+  const x = width / 2 - bannerWidth / 2;
+  const y = roadTop - 22;
+
+  context.fillStyle = "#f4ecd4";
+  context.fillRect(x, y, bannerWidth, squareSize);
+  for (let col = 0; col < bannerWidth / squareSize; col++) {
+    context.fillStyle = col % 2 === 0 ? "#2f2d32" : "#f4ecd4";
+    context.fillRect(x + col * squareSize, y, squareSize, squareSize);
+  }
+}
+
+function drawSpool(x, y, variant) {
+  context.save();
+  context.translate(x, y);
+  const colors = ["#c75a4d", "#5e8a75", "#d4a84f", "#80629f"];
+  context.fillStyle = "#7a5034";
+  context.fillRect(-10, -9, 20, 18);
+  context.fillStyle = colors[variant % colors.length];
+  context.beginPath();
+  context.ellipse(0, -5, 13, 5, 0, 0, Math.PI * 2);
+  context.ellipse(0, 5, 13, 5, 0, 0, Math.PI * 2);
+  context.fill();
+  context.restore();
 }
 
 window.addEventListener("resize", resizeCanvas);

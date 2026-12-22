@@ -43,7 +43,11 @@ const emp = {
   duration: 2.4,
   active: false,
   warningActive: false,
+  wasActive: false,
+  lockedSwitch: null,
 };
+
+loftElements.lastUsedSwitch = "weight-a";
 
 const racingPlatforms = [
   { x: 0.08, y: 0.30, width: 0.16, height: 0.08, moveX: 0.035, moveY: 0.012, speed: 0.9, tempo: 1.8, phase: 0, requiredNode: 0, pattern: "horizontal", color: "#c75a4d" },
@@ -543,12 +547,23 @@ function updateEmp(deltaTime) {
   emp.time = (emp.time + deltaTime) % emp.cycle;
   emp.warningActive = emp.time >= emp.warning && emp.time < emp.activeStart;
   emp.active = emp.time >= emp.activeStart && emp.time < emp.activeStart + emp.duration;
+
+  if (emp.active && !emp.wasActive) {
+    emp.lockedSwitch = loftElements.lastUsedSwitch;
+  }
+  if (!emp.active && emp.wasActive) {
+    emp.lockedSwitch = null;
+  }
+  emp.wasActive = emp.active;
   setMetronomeControlsLocked(emp.active);
 
   const status = document.getElementById("cadence-status");
   if (emp.active) {
     status.classList.add("emp-active");
-    status.textContent = "EMP PULSE - METRONOME CONTROLS INTERRUPTED";
+    const switchName = emp.lockedSwitch
+      ? `Weight ${emp.lockedSwitch.replace("weight-", "").toUpperCase()}`
+      : "Switch";
+    status.textContent = `EMP PULSE - ${switchName} SWITCH LOCKED`;
   } else if (emp.warningActive) {
     status.classList.remove("emp-active");
     status.textContent = "EMP WARNING - Controls will lock shortly";
@@ -558,12 +573,15 @@ function updateEmp(deltaTime) {
 }
 
 function setMetronomeControlsLocked(locked) {
-  [
-    document.getElementById("weight-a-position"),
-    document.getElementById("weight-b-position"),
-    document.getElementById("weight-c-position"),
-  ].forEach((input) => {
-    input.disabled = locked;
+  const switchInputs = {
+    "weight-a": document.getElementById("weight-a-position"),
+    "weight-b": document.getElementById("weight-b-position"),
+    "weight-c": document.getElementById("weight-c-position"),
+  };
+
+  Object.entries(switchInputs).forEach(([key, input]) => {
+    input.disabled = locked && key === emp.lockedSwitch;
+    input.closest("label").classList.toggle("switch-locked", input.disabled);
   });
 }
 
@@ -826,17 +844,17 @@ const weightCInput = document.getElementById("weight-c-position");
 const shuttleInput = document.getElementById("shuttle-position");
 
 weightAInput.addEventListener("input", () => {
-  if (emp.active) return;
+  if (emp.active && emp.lockedSwitch === "weight-a") return;
   setWeightNode(loftElements.weightA, Number(weightAInput.value), weightAInput);
 });
 
 weightBInput.addEventListener("input", () => {
-  if (emp.active) return;
+  if (emp.active && emp.lockedSwitch === "weight-b") return;
   setWeightNode(loftElements.weightB, Number(weightBInput.value), weightBInput);
 });
 
 weightCInput.addEventListener("input", () => {
-  if (emp.active) return;
+  if (emp.active && emp.lockedSwitch === "weight-c") return;
   setWeightNode(loftElements.weightC, Number(weightCInput.value), weightCInput);
 });
 
@@ -845,9 +863,20 @@ shuttleInput.addEventListener("input", () => {
 });
 
 function setWeightNode(weight, node, input) {
+  if (emp.active) {
+    const switchKey = input.id === "weight-a-position" ? "weight-a" :
+      input.id === "weight-b-position" ? "weight-b" :
+      input.id === "weight-c-position" ? "weight-c" : null;
+    if (switchKey === emp.lockedSwitch) return;
+  }
+
   weight.node = Math.max(0, Math.min(3, Math.round(node)));
   weight.xPercent = [24, 42, 60, 78][weight.node];
   input.value = String(weight.node);
+
+  loftElements.lastUsedSwitch = input.id === "weight-a-position" ? "weight-a" :
+    input.id === "weight-b-position" ? "weight-b" :
+    input.id === "weight-c-position" ? "weight-c" : loftElements.lastUsedSwitch;
 }
 
 function canvasPoint(event) {
@@ -859,7 +888,6 @@ function canvasPoint(event) {
 }
 
 canvas.addEventListener("pointerdown", (event) => {
-  if (emp.active) return;
   const point = canvasPoint(event);
   const width = canvas.clientWidth;
   const height = canvas.clientHeight;
@@ -876,16 +904,16 @@ canvas.addEventListener("pointerdown", (event) => {
 
   const hit = targets.find((target) => Math.hypot(point.x - target.x, point.y - target.y) <= 38);
   if (hit) {
+    const switchKey = hit.element === loftElements.weightA ? "weight-a" :
+      hit.element === loftElements.weightB ? "weight-b" :
+      hit.element === loftElements.weightC ? "weight-c" : null;
+    if (emp.active && switchKey === emp.lockedSwitch) return;
     hit.element.dragging = true;
     canvas.setPointerCapture(event.pointerId);
   }
 });
 
 canvas.addEventListener("pointermove", (event) => {
-  if (emp.active) {
-    canvas.style.cursor = "not-allowed";
-    return;
-  }
   const point = canvasPoint(event);
   const width = canvas.clientWidth;
   const height = canvas.clientHeight;
@@ -893,6 +921,10 @@ canvas.addEventListener("pointermove", (event) => {
 
   [loftElements.weightA, loftElements.weightB, loftElements.weightC, loftElements.shuttle].forEach((element) => {
     if (!element.dragging) return;
+    const switchKey = element === loftElements.weightA ? "weight-a" :
+      element === loftElements.weightB ? "weight-b" :
+      element === loftElements.weightC ? "weight-c" : null;
+    if (emp.active && switchKey === emp.lockedSwitch) return;
     dragged = true;
 
     if (element === loftElements.shuttle) {

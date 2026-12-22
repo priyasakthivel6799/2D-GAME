@@ -155,6 +155,11 @@ body {
   opacity: 0.48;
 }
 
+.loft-controls label.switch-locked {
+  color: #9dcfff;
+  text-shadow: 0 0 8px rgba(157, 207, 255, 0.82);
+}
+
 @keyframes emp-flash {
   50% {
     filter: brightness(1.55);

@@ -36,10 +36,14 @@ const cadence = {
 };
 
 const racingPlatforms = [
-  { x: 0.08, y: 0.34, width: 0.18, height: 0.09, moveX: 0.04, moveY: 0.01, speed: 0.9, tempo: 1.8, phase: 0, requiredNode: 0, color: "#c75a4d" },
-  { x: 0.68, y: 0.42, width: 0.16, height: 0.08, moveX: 0.02, moveY: 0.035, speed: 1.25, tempo: 1.35, phase: 1.8, requiredNode: 2, color: "#5e8a75" },
-  { x: 0.36, y: 0.56, width: 0.28, height: 0.075, moveX: 0.05, moveY: 0, speed: 0.65, tempo: 2.2, phase: 3.2, requiredNode: 1, color: "#80629f" },
-  { x: 0.14, y: 0.72, width: 0.14, height: 0.07, moveX: 0.01, moveY: 0.02, speed: 1.6, tempo: 1.1, phase: 4.1, requiredNode: 3, color: "#d4a84f" },
+  { x: 0.08, y: 0.30, width: 0.16, height: 0.08, moveX: 0.035, moveY: 0.012, speed: 0.9, tempo: 1.8, phase: 0, requiredNode: 0, pattern: "horizontal", color: "#c75a4d" },
+  { x: 0.72, y: 0.36, width: 0.14, height: 0.075, moveX: 0.025, moveY: 0.028, speed: 1.25, tempo: 1.35, phase: 1.8, requiredNode: 2, pattern: "vertical", color: "#5e8a75" },
+  { x: 0.34, y: 0.43, width: 0.24, height: 0.07, moveX: 0.045, moveY: 0.025, speed: 0.65, tempo: 2.2, phase: 3.2, requiredNode: 1, pattern: "orbit", color: "#80629f" },
+  { x: 0.56, y: 0.54, width: 0.12, height: 0.065, moveX: 0.04, moveY: 0.018, speed: 1.6, tempo: 1.1, phase: 4.1, requiredNode: 3, pattern: "zigzag", color: "#d4a84f" },
+  { x: 0.12, y: 0.60, width: 0.13, height: 0.065, moveX: 0.055, moveY: 0.015, speed: 1.05, tempo: 1.55, phase: 2.4, requiredNode: 1, pattern: "pendulum", color: "#8d79b4" },
+  { x: 0.74, y: 0.68, width: 0.15, height: 0.068, moveX: 0.022, moveY: 0.045, speed: 1.85, tempo: 2.05, phase: 5.2, requiredNode: 0, pattern: "orbit", color: "#c17e54" },
+  { x: 0.38, y: 0.76, width: 0.18, height: 0.065, moveX: 0.06, moveY: 0.012, speed: 0.75, tempo: 1.25, phase: 1.1, requiredNode: 2, pattern: "zigzag", color: "#678fab" },
+  { x: 0.64, y: 0.82, width: 0.11, height: 0.06, moveX: 0.018, moveY: 0.018, speed: 2.1, tempo: 1.75, phase: 3.7, requiredNode: 3, pattern: "pendulum", color: "#ba5c62" },
 ];
 let platformTime = 0;
 
@@ -76,6 +80,7 @@ function drawEnvironment() {
   drawHangingTapestries(width, height);
   drawSideLooms(width, height);
   drawThreadShelves(width, height);
+  drawComplexWeavingStructures(width, height);
 
   const roadTop = height * 0.23;
   const roadBottom = height * 0.88;
@@ -327,6 +332,72 @@ function drawThreadShelves(width, height) {
   });
 }
 
+function drawComplexWeavingStructures(width, height) {
+  const centerX = width * 0.5;
+  const y = height * 0.22;
+
+  context.strokeStyle = "#3e2a20";
+  context.lineWidth = Math.max(6, width * 0.006);
+  context.beginPath();
+  context.moveTo(centerX - width * 0.25, y);
+  context.quadraticCurveTo(centerX, y - height * 0.12, centerX + width * 0.25, y);
+  context.stroke();
+
+  context.strokeStyle = "#d7bd78";
+  context.lineWidth = 2;
+  for (let index = -8; index <= 8; index++) {
+    const x = centerX + index * width * 0.026;
+    context.beginPath();
+    context.moveTo(x, y - 12);
+    context.lineTo(x + Math.sin(index) * 8, height * 0.82);
+    context.stroke();
+  }
+
+  const pulleys = [
+    { x: 0.29, y: 0.28, color: "#c75a4d" },
+    { x: 0.71, y: 0.28, color: "#5e8a75" },
+  ];
+
+  pulleys.forEach((pulley) => {
+    const pulleyX = width * pulley.x;
+    const pulleyY = height * pulley.y;
+    context.fillStyle = "#4a3021";
+    context.beginPath();
+    context.arc(pulleyX, pulleyY, 16, 0, Math.PI * 2);
+    context.fill();
+    context.fillStyle = pulley.color;
+    context.beginPath();
+    context.arc(pulleyX, pulleyY, 9, 0, Math.PI * 2);
+    context.fill();
+    context.strokeStyle = "#d7bd78";
+    context.lineWidth = 3;
+    context.beginPath();
+    context.arc(pulleyX, pulleyY, 16, 0, Math.PI * 2);
+    context.stroke();
+  });
+
+  context.fillStyle = "#2f2119";
+  context.fillRect(width * 0.32, height * 0.17, width * 0.36, 7);
+
+  const threadColors = ["#c75a4d", "#d4a84f", "#5e8a75", "#80629f", "#6e82a8"];
+  threadColors.forEach((color, index) => {
+    const baseX = width * (0.34 + index * 0.075);
+    context.strokeStyle = color;
+    context.lineWidth = 3;
+    context.beginPath();
+    context.moveTo(baseX, height * 0.17);
+    context.bezierCurveTo(
+      baseX + Math.sin(platformTime + index) * 12,
+      height * 0.32,
+      baseX - Math.cos(platformTime + index) * 12,
+      height * 0.66,
+      baseX + Math.sin(platformTime * 0.7 + index) * 18,
+      height * 0.86
+    );
+    context.stroke();
+  });
+}
+
 function drawRaceTrack(width, height, roadTop, roadBottom, topWidth, bottomWidth) {
   context.beginPath();
   context.moveTo(width / 2 - topWidth / 2, roadTop);
@@ -359,8 +430,21 @@ function drawRaceTrack(width, height, roadTop, roadBottom, topWidth, bottomWidth
 }
 
 function getPlatformBounds(platform, width, height) {
-  const xOffset = Math.sin(platformTime * platform.speed + platform.phase) * width * platform.moveX;
-  const yOffset = Math.cos(platformTime * platform.speed * 0.75 + platform.phase) * height * platform.moveY;
+  const angle = platformTime * platform.speed + platform.phase;
+  let xOffset = Math.sin(angle) * width * platform.moveX;
+  let yOffset = Math.cos(angle * 0.75 + platform.phase) * height * platform.moveY;
+
+  if (platform.pattern === "vertical") {
+    xOffset = Math.sin(angle * 0.5) * width * platform.moveX * 0.35;
+  } else if (platform.pattern === "orbit") {
+    xOffset = Math.cos(angle) * width * platform.moveX;
+    yOffset = Math.sin(angle) * height * platform.moveY;
+  } else if (platform.pattern === "zigzag") {
+    xOffset = (Math.abs(((angle / Math.PI) % 2) - 1) * 2 - 1) * width * platform.moveX;
+  } else if (platform.pattern === "pendulum") {
+    xOffset = Math.sin(angle) * width * platform.moveX;
+    yOffset = Math.sin(angle * 2) * height * platform.moveY;
+  }
   const platformWidth = width * platform.width;
   const platformHeight = height * platform.height;
 
@@ -436,7 +520,7 @@ function updateCadence(deltaTime) {
   status.classList.toggle("synced", matched);
   status.textContent = matched
     ? `Cadence Synced - Node ${cadence.targetNode + 1}`
-    : `Cadence: Node ${cadence.targetNode + 1} - Align both weights`;
+    : `Cadence: Node ${cadence.targetNode + 1} - Align all weights`;
 }
 
 function restrictPlayerToPlatforms() {

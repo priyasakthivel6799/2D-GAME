@@ -49,6 +49,21 @@ const emp = {
 
 loftElements.lastUsedSwitch = "weight-a";
 
+const raceState = {
+  score: 0,
+  countdown: 90,
+  level: 1,
+  obstacleHitCooldown: 0,
+  platformScoreCooldown: new Set(),
+};
+
+const warpObstacles = [
+  { x: 0.24, y: 0.38, width: 0.18, height: 0.018, angle: -0.48, speed: 0.5, phase: 0, color: "#e47a68" },
+  { x: 0.52, y: 0.48, width: 0.21, height: 0.018, angle: 0.42, speed: 0.72, phase: 1.4, color: "#78a9a0" },
+  { x: 0.18, y: 0.67, width: 0.24, height: 0.018, angle: -0.22, speed: 0.88, phase: 2.8, color: "#c7a05a" },
+  { x: 0.64, y: 0.74, width: 0.16, height: 0.018, angle: 0.65, speed: 1.08, phase: 4.1, color: "#9c82bd" },
+];
+
 const racingPlatforms = [
   { x: 0.08, y: 0.30, width: 0.16, height: 0.08, moveX: 0.035, moveY: 0.012, speed: 0.9, tempo: 1.8, phase: 0, requiredNode: 0, pattern: "horizontal", color: "#c75a4d" },
   { x: 0.72, y: 0.36, width: 0.14, height: 0.075, moveX: 0.025, moveY: 0.028, speed: 1.25, tempo: 1.35, phase: 1.8, requiredNode: 2, pattern: "vertical", color: "#5e8a75" },
@@ -105,6 +120,7 @@ function drawEnvironment() {
   drawTrackDetails(width, height, roadTop, roadBottom, topWidth, bottomWidth);
   drawInteractiveLoftElements(width, height);
   drawRacingPlatforms(width, height);
+  drawWarpObstacles(width, height);
   drawEmpPulse(width, height);
   drawPlayer();
 }
@@ -444,6 +460,48 @@ function drawRaceTrack(width, height, roadTop, roadBottom, topWidth, bottomWidth
   context.setLineDash([]);
 }
 
+function getWarpObstacleBounds(obstacle, width, height) {
+  const sway = Math.sin(platformTime * obstacle.speed + obstacle.phase);
+  return {
+    x: width * obstacle.x + sway * width * 0.018,
+    y: height * obstacle.y + Math.cos(platformTime * obstacle.speed * 0.8 + obstacle.phase) * height * 0.012,
+    width: width * obstacle.width,
+    height: Math.max(12, height * obstacle.height),
+    angle: obstacle.angle + sway * 0.12,
+  };
+}
+
+function drawWarpObstacles(width, height) {
+  warpObstacles.forEach((obstacle, index) => {
+    const bounds = getWarpObstacleBounds(obstacle, width, height);
+    context.save();
+    context.translate(bounds.x, bounds.y);
+    context.rotate(bounds.angle);
+
+    context.strokeStyle = "#4a3021";
+    context.lineWidth = 9;
+    context.beginPath();
+    context.moveTo(-bounds.width * 0.5, 0);
+    context.quadraticCurveTo(-bounds.width * 0.12, -16, 0, 0);
+    context.quadraticCurveTo(bounds.width * 0.16, 18, bounds.width * 0.5, 0);
+    context.stroke();
+
+    context.strokeStyle = obstacle.color;
+    context.lineWidth = 5;
+    context.beginPath();
+    context.moveTo(-bounds.width * 0.5, 0);
+    context.quadraticCurveTo(-bounds.width * 0.12, 12, 0, 0);
+    context.quadraticCurveTo(bounds.width * 0.16, -14, bounds.width * 0.5, 0);
+    context.stroke();
+
+    context.fillStyle = "#f1dca8";
+    context.font = "800 9px Arial";
+    context.textAlign = "center";
+    context.fillText(`W${index + 1}`, 0, -10);
+    context.restore();
+  });
+}
+
 function getPlatformBounds(platform, width, height) {
   const tempoShift = 1 + Math.sin(platformTime * 0.42 + platform.phase) * 0.14;
   const angle = platformTime * platform.speed * tempoShift + platform.phase;
@@ -572,6 +630,23 @@ function updateEmp(deltaTime) {
   }
 }
 
+function updateHud() {
+  const score = document.getElementById("hud-score");
+  const time = document.getElementById("hud-time");
+  const level = document.getElementById("hud-level");
+  const empStatus = document.getElementById("hud-emp");
+  const empStatusContainer = empStatus.closest("div");
+
+  score.textContent = String(raceState.score).padStart(4, "0");
+  const seconds = Math.max(0, Math.ceil(raceState.countdown));
+  time.textContent = `${String(Math.floor(seconds / 60)).padStart(2, "0")}:${String(seconds % 60).padStart(2, "0")}`;
+  level.textContent = String(raceState.level);
+  empStatusContainer.classList.toggle("emp-warning", emp.warningActive);
+  empStatusContainer.classList.toggle("emp-active", emp.active);
+
+  empStatus.textContent = emp.active ? "PULSE" : emp.warningActive ? "WARN" : "CLEAR";
+}
+
 function setMetronomeControlsLocked(locked) {
   const switchInputs = {
     "weight-a": document.getElementById("weight-a-position"),
@@ -622,9 +697,15 @@ function restrictPlayerToPlatforms() {
   player.x = Math.min(width - halfWidth, Math.max(halfWidth, player.x));
   player.y = Math.min(height - halfHeight, Math.max(halfHeight, player.y));
 
-  racingPlatforms.forEach((platform) => {
+  racingPlatforms.forEach((platform, platformIndex) => {
     const bounds = getPlatformBounds(platform, width, height);
     if (isPlatformCadenceActive(platform) && isPlatformCadenceMatched(platform)) {
+      const overlapsX = player.x + halfWidth > bounds.x && player.x - halfWidth < bounds.x + bounds.width;
+      const overlapsY = player.y + halfHeight > bounds.y && player.y - halfHeight < bounds.y + bounds.height;
+      if (overlapsX && overlapsY && !raceState.platformScoreCooldown.has(platformIndex)) {
+        raceState.score += 125;
+        raceState.platformScoreCooldown.add(platformIndex);
+      }
       return;
     }
 
@@ -644,6 +725,45 @@ function restrictPlayerToPlatforms() {
     else if (smallest === overlapTop) player.y = bounds.y - halfHeight;
     else player.y = bounds.y + bounds.height + halfHeight;
   });
+
+  restrictPlayerFromWarpObstacles(width, height, halfWidth, halfHeight);
+  updateHud();
+}
+
+function restrictPlayerFromWarpObstacles(width, height, halfWidth, halfHeight) {
+  warpObstacles.forEach((obstacle) => {
+    const bounds = getWarpObstacleBounds(obstacle, width, height);
+    const dx = player.x - bounds.x;
+    const dy = player.y - bounds.y;
+    const cos = Math.cos(-bounds.angle);
+    const sin = Math.sin(-bounds.angle);
+    const localX = dx * cos - dy * sin;
+    const localY = dx * sin + dy * cos;
+    const collisionX = Math.abs(localX) < bounds.width / 2 + halfWidth * 0.75;
+    const collisionY = Math.abs(localY) < bounds.height / 2 + halfHeight * 0.55;
+
+    if (!collisionX || !collisionY) return;
+
+    const pushDistance = 32;
+    const pushX = localX >= 0 ? 1 : -1;
+    const pushY = localY >= 0 ? 1 : -1;
+    player.x += pushX * pushDistance * Math.abs(Math.cos(bounds.angle));
+    player.y += pushY * pushDistance * Math.abs(Math.sin(bounds.angle)) + pushY * 10;
+    player.velocityX *= -0.25;
+    player.velocityY *= -0.25;
+
+    if (raceState.obstacleHitCooldown <= 0) {
+      raceState.score = Math.max(0, raceState.score - 75);
+      raceState.obstacleHitCooldown = 0.8;
+    }
+  });
+
+  if (raceState.obstacleHitCooldown > 0) {
+    raceState.obstacleHitCooldown -= 1 / 60;
+  }
+
+  player.x = Math.min(width - halfWidth, Math.max(halfWidth, player.x));
+  player.y = Math.min(height - halfHeight, Math.max(halfHeight, player.y));
 }
 
 function drawTrackDetails(width, height, roadTop, roadBottom, topWidth, bottomWidth) {
@@ -985,6 +1105,7 @@ function gameLoop(currentTime) {
   const deltaTime = Math.min((currentTime - previousTime) / 1000 || 0, 0.05);
   previousTime = currentTime;
   platformTime += deltaTime;
+  raceState.countdown = Math.max(0, raceState.countdown - deltaTime);
   updateCadence(deltaTime);
   updateEmp(deltaTime);
 
@@ -995,4 +1116,5 @@ function gameLoop(currentTime) {
 
 resizeCanvas();
 drawEnvironment();
+updateHud();
 requestAnimationFrame(gameLoop);

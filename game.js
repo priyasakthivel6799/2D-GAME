@@ -25,6 +25,14 @@ const loftElements = {
   metronomeTime: 0,
 };
 
+const racingPlatforms = [
+  { x: 0.08, y: 0.34, width: 0.18, height: 0.09, moveX: 0.04, moveY: 0.01, speed: 0.9, phase: 0, color: "#c75a4d" },
+  { x: 0.68, y: 0.42, width: 0.16, height: 0.08, moveX: 0.02, moveY: 0.035, speed: 1.25, phase: 1.8, color: "#5e8a75" },
+  { x: 0.36, y: 0.56, width: 0.28, height: 0.075, moveX: 0.05, moveY: 0, speed: 0.65, phase: 3.2, color: "#80629f" },
+  { x: 0.14, y: 0.72, width: 0.14, height: 0.07, moveX: 0.01, moveY: 0.02, speed: 1.6, phase: 4.1, color: "#d4a84f" },
+];
+let platformTime = 0;
+
 function resizeCanvas() {
   const bounds = canvas.getBoundingClientRect();
   const previousWidth = canvas.clientWidth;
@@ -67,6 +75,7 @@ function drawEnvironment() {
   drawRaceTrack(width, height, roadTop, roadBottom, topWidth, bottomWidth);
   drawTrackDetails(width, height, roadTop, roadBottom, topWidth, bottomWidth);
   drawInteractiveLoftElements(width, height);
+  drawRacingPlatforms(width, height);
   drawPlayer();
 }
 
@@ -107,13 +116,7 @@ function updatePlayer(deltaTime) {
     player.facing = Math.sign(player.velocityX);
   }
 
-  const width = canvas.clientWidth;
-  const height = canvas.clientHeight;
-  const halfWidth = player.width / 2;
-  const halfHeight = player.height / 2;
-
-  player.x = Math.min(width - halfWidth, Math.max(halfWidth, player.x));
-  player.y = Math.min(height - halfHeight, Math.max(halfHeight, player.y));
+  restrictPlayerToPlatforms();
 }
 
 function drawPlayer() {
@@ -343,6 +346,80 @@ function drawRaceTrack(width, height, roadTop, roadBottom, topWidth, bottomWidth
   context.lineTo(width / 2 + bottomWidth * 0.17, roadBottom);
   context.stroke();
   context.setLineDash([]);
+}
+
+function getPlatformBounds(platform, width, height) {
+  const xOffset = Math.sin(platformTime * platform.speed + platform.phase) * width * platform.moveX;
+  const yOffset = Math.cos(platformTime * platform.speed * 0.75 + platform.phase) * height * platform.moveY;
+  const platformWidth = width * platform.width;
+  const platformHeight = height * platform.height;
+
+  return {
+    x: width * platform.x + xOffset,
+    y: height * platform.y + yOffset,
+    width: platformWidth,
+    height: platformHeight,
+  };
+}
+
+function drawRacingPlatforms(width, height) {
+  racingPlatforms.forEach((platform, index) => {
+    const bounds = getPlatformBounds(platform, width, height);
+
+    context.fillStyle = "rgba(26, 21, 24, 0.32)";
+    context.fillRect(bounds.x + 5, bounds.y + 8, bounds.width, bounds.height);
+
+    context.fillStyle = platform.color;
+    context.fillRect(bounds.x, bounds.y, bounds.width, bounds.height);
+
+    context.fillStyle = "rgba(255, 237, 183, 0.24)";
+    context.fillRect(bounds.x + 4, bounds.y + 4, bounds.width - 8, 5);
+
+    context.strokeStyle = "#d7bd78";
+    context.lineWidth = 4;
+    context.strokeRect(bounds.x, bounds.y, bounds.width, bounds.height);
+
+    context.fillStyle = "#f1dca8";
+    context.font = "800 10px Arial";
+    context.textAlign = "center";
+    context.fillText(`P${index + 1}`, bounds.x + bounds.width / 2, bounds.y + bounds.height / 2 + 4);
+
+    context.fillStyle = "#4a3021";
+    const legs = 3;
+    for (let leg = 0; leg < legs; leg++) {
+      const legX = bounds.x + bounds.width * ((leg + 1) / (legs + 1));
+      context.fillRect(legX - 3, bounds.y + bounds.height, 6, 10);
+    }
+  });
+}
+
+function restrictPlayerToPlatforms() {
+  const width = canvas.clientWidth;
+  const height = canvas.clientHeight;
+  const halfWidth = player.width / 2;
+  const halfHeight = player.height / 2;
+
+  player.x = Math.min(width - halfWidth, Math.max(halfWidth, player.x));
+  player.y = Math.min(height - halfHeight, Math.max(halfHeight, player.y));
+
+  racingPlatforms.forEach((platform) => {
+    const bounds = getPlatformBounds(platform, width, height);
+    const overlapsX = player.x + halfWidth > bounds.x && player.x - halfWidth < bounds.x + bounds.width;
+    const overlapsY = player.y + halfHeight > bounds.y && player.y - halfHeight < bounds.y + bounds.height;
+
+    if (!overlapsX || !overlapsY) return;
+
+    const overlapLeft = player.x + halfWidth - bounds.x;
+    const overlapRight = bounds.x + bounds.width - (player.x - halfWidth);
+    const overlapTop = player.y + halfHeight - bounds.y;
+    const overlapBottom = bounds.y + bounds.height - (player.y - halfHeight);
+    const smallest = Math.min(overlapLeft, overlapRight, overlapTop, overlapBottom);
+
+    if (smallest === overlapLeft) player.x = bounds.x - halfWidth;
+    else if (smallest === overlapRight) player.x = bounds.x + bounds.width + halfWidth;
+    else if (smallest === overlapTop) player.y = bounds.y - halfHeight;
+    else player.y = bounds.y + bounds.height + halfHeight;
+  });
 }
 
 function drawTrackDetails(width, height, roadTop, roadBottom, topWidth, bottomWidth) {
@@ -644,6 +721,7 @@ let previousTime = 0;
 function gameLoop(currentTime) {
   const deltaTime = Math.min((currentTime - previousTime) / 1000 || 0, 0.05);
   previousTime = currentTime;
+  platformTime += deltaTime;
 
   updatePlayer(deltaTime);
   drawEnvironment();

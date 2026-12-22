@@ -8,11 +8,20 @@ const player = {
   width: 28,
   height: 42,
   speed: 280,
+  velocityX: 0,
+  velocityY: 0,
+  acceleration: 1800,
+  friction: 12,
+  facing: 1,
+  walkPhase: 0,
+  isMoving: false,
   hasPosition: false,
 };
 
 function resizeCanvas() {
   const bounds = canvas.getBoundingClientRect();
+  const previousWidth = canvas.clientWidth;
+  const previousHeight = canvas.clientHeight;
   const scale = window.devicePixelRatio || 1;
 
   canvas.width = Math.round(bounds.width * scale);
@@ -22,6 +31,9 @@ function resizeCanvas() {
     player.x = bounds.width / 2;
     player.y = bounds.height * 0.72;
     player.hasPosition = true;
+  } else if (previousWidth > 0 && previousHeight > 0) {
+    player.x *= bounds.width / previousWidth;
+    player.y *= bounds.height / previousHeight;
   }
 
   player.x = Math.min(bounds.width - player.width / 2, Math.max(player.width / 2, player.x));
@@ -52,33 +64,58 @@ function drawEnvironment() {
 
 function updatePlayer(deltaTime) {
   const movementX =
-    (keys.has("ArrowRight") || keys.has("KeyD") ? 1 : 0) -
-    (keys.has("ArrowLeft") || keys.has("KeyA") ? 1 : 0);
+    (keys.has("ArrowRight") ? 1 : 0) -
+    (keys.has("ArrowLeft") ? 1 : 0);
   const movementY =
-    (keys.has("ArrowDown") || keys.has("KeyS") ? 1 : 0) -
-    (keys.has("ArrowUp") || keys.has("KeyW") ? 1 : 0);
-  const length = Math.hypot(movementX, movementY) || 1;
+    (keys.has("ArrowDown") ? 1 : 0) -
+    (keys.has("ArrowUp") ? 1 : 0);
+  const magnitude = Math.hypot(movementX, movementY);
+  const directionX = magnitude > 0 ? movementX / magnitude : 0;
+  const directionY = magnitude > 0 ? movementY / magnitude : 0;
 
-  player.x += movementX / length * player.speed * deltaTime;
-  player.y += movementY / length * player.speed * deltaTime;
+  if (magnitude > 0) {
+    player.velocityX += directionX * player.acceleration * deltaTime;
+    player.velocityY += directionY * player.acceleration * deltaTime;
+  } else {
+    const damping = Math.exp(-player.friction * deltaTime);
+    player.velocityX *= damping;
+    player.velocityY *= damping;
+  }
 
-  const bounds = canvas.getBoundingClientRect();
-  const roadTop = bounds.height * 0.23;
-  const roadBottom = bounds.height * 0.88;
-  const topWidth = bounds.width * 0.38;
-  const bottomWidth = bounds.width * 0.82;
-  const progress = Math.min(1, Math.max(0, (player.y - roadTop) / (roadBottom - roadTop)));
-  const roadWidth = topWidth + (bottomWidth - topWidth) * progress;
-  const roadLeft = bounds.width / 2 - roadWidth / 2 + player.width / 2;
-  const roadRight = bounds.width / 2 + roadWidth / 2 - player.width / 2;
+  const velocityMagnitude = Math.hypot(player.velocityX, player.velocityY);
+  if (velocityMagnitude > player.speed) {
+    player.velocityX = player.velocityX / velocityMagnitude * player.speed;
+    player.velocityY = player.velocityY / velocityMagnitude * player.speed;
+  }
 
-  player.x = Math.min(roadRight, Math.max(roadLeft, player.x));
-  player.y = Math.min(bounds.height - player.height / 2, Math.max(roadTop + player.height / 2, player.y));
+  player.x += player.velocityX * deltaTime;
+  player.y += player.velocityY * deltaTime;
+  player.isMoving = Math.abs(player.velocityX) > 8 || Math.abs(player.velocityY) > 8;
+
+  if (player.isMoving) {
+    player.walkPhase += deltaTime * (10 + velocityMagnitude * 0.03);
+  }
+  if (Math.abs(player.velocityX) > 8) {
+    player.facing = Math.sign(player.velocityX);
+  }
+
+  const width = canvas.clientWidth;
+  const height = canvas.clientHeight;
+  const halfWidth = player.width / 2;
+  const halfHeight = player.height / 2;
+
+  player.x = Math.min(width - halfWidth, Math.max(halfWidth, player.x));
+  player.y = Math.min(height - halfHeight, Math.max(halfHeight, player.y));
 }
 
 function drawPlayer() {
   context.save();
   context.translate(player.x, player.y);
+  context.scale(player.facing, 1);
+
+  const bob = player.isMoving ? Math.sin(player.walkPhase * 2) * 2 : 0;
+  context.translate(0, bob);
+  const stride = player.isMoving ? Math.sin(player.walkPhase) * 4 : 0;
 
   context.fillStyle = "rgba(25, 20, 18, 0.28)";
   context.beginPath();
@@ -99,8 +136,8 @@ function drawPlayer() {
   context.fillRect(-player.width * 0.42, -player.height * 0.12, player.width * 0.84, player.height * 0.46);
 
   context.fillStyle = "#f1c879";
-  context.fillRect(-player.width * 0.34, player.height * 0.34, player.width * 0.22, player.height * 0.12);
-  context.fillRect(player.width * 0.12, player.height * 0.34, player.width * 0.22, player.height * 0.12);
+  context.fillRect(-player.width * 0.34 + stride, player.height * 0.34, player.width * 0.22, player.height * 0.12);
+  context.fillRect(player.width * 0.12 - stride, player.height * 0.34, player.width * 0.22, player.height * 0.12);
 
   context.fillStyle = "#5b9076";
   context.fillRect(-player.width * 0.45, -player.height * 0.08, player.width * 0.9, 5);
@@ -352,11 +389,7 @@ window.addEventListener("keydown", (event) => {
     event.code === "ArrowUp" ||
     event.code === "ArrowDown" ||
     event.code === "ArrowLeft" ||
-    event.code === "ArrowRight" ||
-    event.code === "KeyW" ||
-    event.code === "KeyA" ||
-    event.code === "KeyS" ||
-    event.code === "KeyD"
+    event.code === "ArrowRight"
   ) {
     event.preventDefault();
   }

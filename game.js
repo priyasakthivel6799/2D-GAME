@@ -18,6 +18,13 @@ const player = {
   hasPosition: false,
 };
 
+const loftElements = {
+  weightA: { xPercent: 25, yPercent: 0.36, dragging: false },
+  weightB: { xPercent: 75, yPercent: 0.36, dragging: false },
+  shuttle: { xPercent: 50, yPercent: 0.61, dragging: false },
+  metronomeTime: 0,
+};
+
 function resizeCanvas() {
   const bounds = canvas.getBoundingClientRect();
   const previousWidth = canvas.clientWidth;
@@ -59,6 +66,7 @@ function drawEnvironment() {
 
   drawRaceTrack(width, height, roadTop, roadBottom, topWidth, bottomWidth);
   drawTrackDetails(width, height, roadTop, roadBottom, topWidth, bottomWidth);
+  drawInteractiveLoftElements(width, height);
   drawPlayer();
 }
 
@@ -370,6 +378,100 @@ function drawCheckeredBanner(width, roadTop) {
   }
 }
 
+function drawInteractiveLoftElements(width, height) {
+  loftElements.metronomeTime += 0.016;
+
+  drawPendulumWeight(
+    width * loftElements.weightA.xPercent / 100,
+    height * loftElements.weightA.yPercent,
+    height,
+    "#c75a4d",
+    loftElements.metronomeTime
+  );
+  drawPendulumWeight(
+    width * loftElements.weightB.xPercent / 100,
+    height * loftElements.weightB.yPercent,
+    height,
+    "#5e8a75",
+    loftElements.metronomeTime + 1.2
+  );
+
+  const shuttleBeat = Math.sin(loftElements.metronomeTime * 2.4);
+  const shuttleX = width * loftElements.shuttle.xPercent / 100;
+  const shuttleY = height * loftElements.shuttle.yPercent + shuttleBeat * 5;
+  drawShuttleMetronome(shuttleX, shuttleY, shuttleBeat);
+}
+
+function drawPendulumWeight(x, y, height, color, time) {
+  const pivotY = height * 0.09;
+  const sway = Math.sin(time * 1.6) * 18;
+  const weightX = x + sway;
+  const weightY = y;
+
+  context.strokeStyle = "#d7bd78";
+  context.lineWidth = 3;
+  context.beginPath();
+  context.moveTo(x, pivotY);
+  context.lineTo(weightX, weightY - 18);
+  context.stroke();
+
+  context.fillStyle = "#4a3021";
+  context.beginPath();
+  context.arc(weightX, weightY - 18, 7, 0, Math.PI * 2);
+  context.fill();
+
+  context.fillStyle = color;
+  context.beginPath();
+  context.moveTo(weightX - 15, weightY - 10);
+  context.lineTo(weightX + 15, weightY - 10);
+  context.lineTo(weightX + 10, weightY + 22);
+  context.lineTo(weightX - 10, weightY + 22);
+  context.closePath();
+  context.fill();
+
+  context.strokeStyle = "#f1dca8";
+  context.lineWidth = 2;
+  context.stroke();
+  loftElements._lastSwing = sway;
+}
+
+function drawShuttleMetronome(x, y, direction) {
+  context.save();
+  context.translate(x, y);
+  context.rotate(direction * 0.08);
+
+  context.fillStyle = "#5a3827";
+  context.fillRect(-34, -5, 68, 10);
+  context.fillStyle = direction >= 0 ? "#d4a84f" : "#80629f";
+  context.beginPath();
+  context.moveTo(-34, -5);
+  context.lineTo(-46, 0);
+  context.lineTo(-34, 5);
+  context.closePath();
+  context.moveTo(34, -5);
+  context.lineTo(46, 0);
+  context.lineTo(34, 5);
+  context.closePath();
+  context.fill();
+
+  context.fillStyle = "#edcf87";
+  context.beginPath();
+  context.arc(0, 0, 5, 0, Math.PI * 2);
+  context.fill();
+  context.restore();
+
+  context.strokeStyle = "rgba(241, 220, 168, 0.55)";
+  context.lineWidth = 2;
+  context.setLineDash([6, 8]);
+  context.beginPath();
+  context.moveTo(x - 58, y);
+  context.lineTo(x - 48, y);
+  context.moveTo(x + 48, y);
+  context.lineTo(x + 58, y);
+  context.stroke();
+  context.setLineDash([]);
+}
+
 function drawSpool(x, y, variant) {
   context.save();
   context.translate(x, y);
@@ -404,6 +506,100 @@ window.addEventListener("blur", () => keys.clear());
 window.addEventListener("resize", () => {
   resizeCanvas();
   drawEnvironment();
+});
+
+const weightAInput = document.getElementById("weight-a-position");
+const weightBInput = document.getElementById("weight-b-position");
+const shuttleInput = document.getElementById("shuttle-position");
+
+weightAInput.addEventListener("input", () => {
+  loftElements.weightA.xPercent = Number(weightAInput.value);
+});
+
+weightBInput.addEventListener("input", () => {
+  loftElements.weightB.xPercent = Number(weightBInput.value);
+});
+
+shuttleInput.addEventListener("input", () => {
+  loftElements.shuttle.xPercent = Number(shuttleInput.value);
+});
+
+function canvasPoint(event) {
+  const bounds = canvas.getBoundingClientRect();
+  return {
+    x: event.clientX - bounds.left,
+    y: event.clientY - bounds.top,
+  };
+}
+
+canvas.addEventListener("pointerdown", (event) => {
+  const point = canvasPoint(event);
+  const width = canvas.clientWidth;
+  const height = canvas.clientHeight;
+  const targets = [
+    { element: loftElements.weightA, x: width * loftElements.weightA.xPercent / 100, y: height * loftElements.weightA.yPercent },
+    { element: loftElements.weightB, x: width * loftElements.weightB.xPercent / 100, y: height * loftElements.weightB.yPercent },
+    { element: loftElements.shuttle, x: width * loftElements.shuttle.xPercent / 100, y: height * loftElements.shuttle.yPercent },
+  ];
+
+  targets.forEach((target) => {
+    target.element.dragging = false;
+  });
+
+  const hit = targets.find((target) => Math.hypot(point.x - target.x, point.y - target.y) <= 38);
+  if (hit) {
+    hit.element.dragging = true;
+    canvas.setPointerCapture(event.pointerId);
+  }
+});
+
+canvas.addEventListener("pointermove", (event) => {
+  const point = canvasPoint(event);
+  const width = canvas.clientWidth;
+  const height = canvas.clientHeight;
+  let dragged = false;
+
+  [loftElements.weightA, loftElements.weightB, loftElements.shuttle].forEach((element) => {
+    if (!element.dragging) return;
+    dragged = true;
+
+    element.xPercent = Math.max(8, Math.min(92, point.x / width * 100));
+    element.yPercent = Math.max(0.12, Math.min(0.78, point.y / height));
+
+    if (element === loftElements.weightA) weightAInput.value = String(Math.round(element.xPercent));
+    if (element === loftElements.weightB) weightBInput.value = String(Math.round(element.xPercent));
+    if (element === loftElements.shuttle) shuttleInput.value = String(Math.round(element.xPercent));
+  });
+
+  if (!dragged) {
+    const targets = [
+      { x: width * loftElements.weightA.xPercent / 100, y: height * loftElements.weightA.yPercent },
+      { x: width * loftElements.weightB.xPercent / 100, y: height * loftElements.weightB.yPercent },
+      { x: width * loftElements.shuttle.xPercent / 100, y: height * loftElements.shuttle.yPercent },
+    ];
+    canvas.style.cursor = targets.some((target) => Math.hypot(point.x - target.x, point.y - target.y) <= 38)
+      ? "grab"
+      : "default";
+  } else {
+    canvas.style.cursor = "grabbing";
+  }
+});
+
+canvas.addEventListener("pointerup", (event) => {
+  [loftElements.weightA, loftElements.weightB, loftElements.shuttle].forEach((element) => {
+    element.dragging = false;
+  });
+  canvas.style.cursor = "default";
+  if (canvas.hasPointerCapture(event.pointerId)) {
+    canvas.releasePointerCapture(event.pointerId);
+  }
+});
+
+canvas.addEventListener("pointercancel", () => {
+  loftElements.weightA.dragging = false;
+  loftElements.weightB.dragging = false;
+  loftElements.shuttle.dragging = false;
+  canvas.style.cursor = "default";
 });
 
 let previousTime = 0;

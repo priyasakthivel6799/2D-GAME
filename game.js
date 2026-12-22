@@ -35,6 +35,16 @@ const cadence = {
   step: 0,
 };
 
+const emp = {
+  time: 0,
+  cycle: 14,
+  warning: 10,
+  activeStart: 12,
+  duration: 2.4,
+  active: false,
+  warningActive: false,
+};
+
 const racingPlatforms = [
   { x: 0.08, y: 0.30, width: 0.16, height: 0.08, moveX: 0.035, moveY: 0.012, speed: 0.9, tempo: 1.8, phase: 0, requiredNode: 0, pattern: "horizontal", color: "#c75a4d" },
   { x: 0.72, y: 0.36, width: 0.14, height: 0.075, moveX: 0.025, moveY: 0.028, speed: 1.25, tempo: 1.35, phase: 1.8, requiredNode: 2, pattern: "vertical", color: "#5e8a75" },
@@ -91,6 +101,7 @@ function drawEnvironment() {
   drawTrackDetails(width, height, roadTop, roadBottom, topWidth, bottomWidth);
   drawInteractiveLoftElements(width, height);
   drawRacingPlatforms(width, height);
+  drawEmpPulse(width, height);
   drawPlayer();
 }
 
@@ -430,7 +441,8 @@ function drawRaceTrack(width, height, roadTop, roadBottom, topWidth, bottomWidth
 }
 
 function getPlatformBounds(platform, width, height) {
-  const angle = platformTime * platform.speed + platform.phase;
+  const tempoShift = 1 + Math.sin(platformTime * 0.42 + platform.phase) * 0.14;
+  const angle = platformTime * platform.speed * tempoShift + platform.phase;
   let xOffset = Math.sin(angle) * width * platform.moveX;
   let yOffset = Math.cos(angle * 0.75 + platform.phase) * height * platform.moveY;
 
@@ -503,13 +515,16 @@ function isPlatformCadenceMatched(platform) {
 }
 
 function isPlatformCadenceActive(platform) {
-  return Math.sin(platformTime * platform.tempo + platform.phase) > -0.15;
+  const tempoShift = 1 + Math.sin(platformTime * 0.55 + platform.phase) * 0.16;
+  return Math.sin(platformTime * platform.tempo * tempoShift + platform.phase) > -0.15;
 }
 
 function updateCadence(deltaTime) {
   cadence.time += deltaTime;
-  if (cadence.time >= cadence.interval) {
-    cadence.time -= cadence.interval;
+  const tempoJitter = 1 + Math.sin(cadence.time * 1.7) * 0.12;
+  const effectiveInterval = cadence.interval * tempoJitter;
+  if (cadence.time >= effectiveInterval) {
+    cadence.time -= effectiveInterval;
     cadence.step = (cadence.step + 1) % cadence.intervals.length;
     cadence.interval = cadence.intervals[cadence.step];
     cadence.targetNode = cadence.sequence[cadence.step];
@@ -518,9 +533,66 @@ function updateCadence(deltaTime) {
   const status = document.getElementById("cadence-status");
   const matched = isCadenceMatched();
   status.classList.toggle("synced", matched);
+  if (emp.active || emp.warningActive) return;
   status.textContent = matched
     ? `Cadence Synced - Node ${cadence.targetNode + 1}`
     : `Cadence: Node ${cadence.targetNode + 1} - Align all weights`;
+}
+
+function updateEmp(deltaTime) {
+  emp.time = (emp.time + deltaTime) % emp.cycle;
+  emp.warningActive = emp.time >= emp.warning && emp.time < emp.activeStart;
+  emp.active = emp.time >= emp.activeStart && emp.time < emp.activeStart + emp.duration;
+  setMetronomeControlsLocked(emp.active);
+
+  const status = document.getElementById("cadence-status");
+  if (emp.active) {
+    status.classList.add("emp-active");
+    status.textContent = "EMP PULSE - METRONOME CONTROLS INTERRUPTED";
+  } else if (emp.warningActive) {
+    status.classList.remove("emp-active");
+    status.textContent = "EMP WARNING - Controls will lock shortly";
+  } else {
+    status.classList.remove("emp-active");
+  }
+}
+
+function setMetronomeControlsLocked(locked) {
+  [
+    document.getElementById("weight-a-position"),
+    document.getElementById("weight-b-position"),
+    document.getElementById("weight-c-position"),
+  ].forEach((input) => {
+    input.disabled = locked;
+  });
+}
+
+function drawEmpPulse(width, height) {
+  if (emp.active) {
+    const pulse = Math.sin(emp.time * 18);
+    context.save();
+    context.globalAlpha = 0.42 + Math.abs(pulse) * 0.28;
+    context.fillStyle = "#a8cfff";
+    context.fillRect(0, 0, width, height);
+    context.globalCompositeOperation = "screen";
+    context.strokeStyle = "#eaf8ff";
+    context.lineWidth = 4 + Math.abs(pulse) * 8;
+
+    for (let ring = 0; ring < 3; ring++) {
+      context.beginPath();
+      context.arc(width * 0.5, height * 0.42, 50 + ring * 70 + Math.abs(pulse) * 18, 0, Math.PI * 2);
+      context.stroke();
+    }
+
+    context.restore();
+  } else if (emp.warningActive) {
+    context.save();
+    context.globalAlpha = 0.12 + Math.sin(emp.time * 10) * 0.06;
+    context.strokeStyle = "#ffb44a";
+    context.lineWidth = 5;
+    context.strokeRect(3, 3, width - 6, height - 6);
+    context.restore();
+  }
 }
 
 function restrictPlayerToPlatforms() {
@@ -754,14 +826,17 @@ const weightCInput = document.getElementById("weight-c-position");
 const shuttleInput = document.getElementById("shuttle-position");
 
 weightAInput.addEventListener("input", () => {
+  if (emp.active) return;
   setWeightNode(loftElements.weightA, Number(weightAInput.value), weightAInput);
 });
 
 weightBInput.addEventListener("input", () => {
+  if (emp.active) return;
   setWeightNode(loftElements.weightB, Number(weightBInput.value), weightBInput);
 });
 
 weightCInput.addEventListener("input", () => {
+  if (emp.active) return;
   setWeightNode(loftElements.weightC, Number(weightCInput.value), weightCInput);
 });
 
@@ -784,6 +859,7 @@ function canvasPoint(event) {
 }
 
 canvas.addEventListener("pointerdown", (event) => {
+  if (emp.active) return;
   const point = canvasPoint(event);
   const width = canvas.clientWidth;
   const height = canvas.clientHeight;
@@ -806,6 +882,10 @@ canvas.addEventListener("pointerdown", (event) => {
 });
 
 canvas.addEventListener("pointermove", (event) => {
+  if (emp.active) {
+    canvas.style.cursor = "not-allowed";
+    return;
+  }
   const point = canvasPoint(event);
   const width = canvas.clientWidth;
   const height = canvas.clientHeight;
@@ -841,7 +921,7 @@ canvas.addEventListener("pointermove", (event) => {
 
 canvas.addEventListener("pointerup", (event) => {
   [loftElements.weightA, loftElements.weightB, loftElements.weightC, loftElements.shuttle].forEach((element) => {
-    if (element.dragging && element !== loftElements.shuttle) {
+    if (!emp.active && element.dragging && element !== loftElements.shuttle) {
       const node = [24, 42, 60, 78].reduce((nearest, position, index) =>
         Math.abs(position - element.xPercent) < Math.abs([24, 42, 60, 78][nearest] - element.xPercent) ? index : nearest, 0);
       setWeightNode(
@@ -874,6 +954,7 @@ function gameLoop(currentTime) {
   previousTime = currentTime;
   platformTime += deltaTime;
   updateCadence(deltaTime);
+  updateEmp(deltaTime);
 
   updatePlayer(deltaTime);
   drawEnvironment();

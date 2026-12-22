@@ -1,5 +1,15 @@
 const canvas = document.getElementById("game-canvas");
 const context = canvas.getContext("2d");
+const keys = new Set();
+
+const player = {
+  x: 0,
+  y: 0,
+  width: 28,
+  height: 42,
+  speed: 280,
+  hasPosition: false,
+};
 
 function resizeCanvas() {
   const bounds = canvas.getBoundingClientRect();
@@ -8,7 +18,14 @@ function resizeCanvas() {
   canvas.width = Math.round(bounds.width * scale);
   canvas.height = Math.round(bounds.height * scale);
   context.setTransform(scale, 0, 0, scale, 0, 0);
-  drawEnvironment();
+  if (!player.hasPosition) {
+    player.x = bounds.width / 2;
+    player.y = bounds.height * 0.72;
+    player.hasPosition = true;
+  }
+
+  player.x = Math.min(bounds.width - player.width / 2, Math.max(player.width / 2, player.x));
+  player.y = Math.min(bounds.height - player.height / 2, Math.max(player.height / 2, player.y));
 }
 
 function drawEnvironment() {
@@ -30,6 +47,64 @@ function drawEnvironment() {
 
   drawRaceTrack(width, height, roadTop, roadBottom, topWidth, bottomWidth);
   drawTrackDetails(width, height, roadTop, roadBottom, topWidth, bottomWidth);
+  drawPlayer();
+}
+
+function updatePlayer(deltaTime) {
+  const movementX =
+    (keys.has("ArrowRight") || keys.has("KeyD") ? 1 : 0) -
+    (keys.has("ArrowLeft") || keys.has("KeyA") ? 1 : 0);
+  const movementY =
+    (keys.has("ArrowDown") || keys.has("KeyS") ? 1 : 0) -
+    (keys.has("ArrowUp") || keys.has("KeyW") ? 1 : 0);
+  const length = Math.hypot(movementX, movementY) || 1;
+
+  player.x += movementX / length * player.speed * deltaTime;
+  player.y += movementY / length * player.speed * deltaTime;
+
+  const bounds = canvas.getBoundingClientRect();
+  const roadTop = bounds.height * 0.23;
+  const roadBottom = bounds.height * 0.88;
+  const topWidth = bounds.width * 0.38;
+  const bottomWidth = bounds.width * 0.82;
+  const progress = Math.min(1, Math.max(0, (player.y - roadTop) / (roadBottom - roadTop)));
+  const roadWidth = topWidth + (bottomWidth - topWidth) * progress;
+  const roadLeft = bounds.width / 2 - roadWidth / 2 + player.width / 2;
+  const roadRight = bounds.width / 2 + roadWidth / 2 - player.width / 2;
+
+  player.x = Math.min(roadRight, Math.max(roadLeft, player.x));
+  player.y = Math.min(bounds.height - player.height / 2, Math.max(roadTop + player.height / 2, player.y));
+}
+
+function drawPlayer() {
+  context.save();
+  context.translate(player.x, player.y);
+
+  context.fillStyle = "rgba(25, 20, 18, 0.28)";
+  context.beginPath();
+  context.ellipse(0, player.height * 0.42, player.width * 0.55, 7, 0, 0, Math.PI * 2);
+  context.fill();
+
+  context.fillStyle = "#d7aa63";
+  context.beginPath();
+  context.arc(0, -player.height * 0.34, 10, 0, Math.PI * 2);
+  context.fill();
+
+  context.fillStyle = "#4f3a2c";
+  context.beginPath();
+  context.arc(0, -player.height * 0.39, 11, Math.PI, Math.PI * 2);
+  context.fill();
+
+  context.fillStyle = "#b94d43";
+  context.fillRect(-player.width * 0.42, -player.height * 0.12, player.width * 0.84, player.height * 0.46);
+
+  context.fillStyle = "#f1c879";
+  context.fillRect(-player.width * 0.34, player.height * 0.34, player.width * 0.22, player.height * 0.12);
+  context.fillRect(player.width * 0.12, player.height * 0.34, player.width * 0.22, player.height * 0.12);
+
+  context.fillStyle = "#5b9076";
+  context.fillRect(-player.width * 0.45, -player.height * 0.08, player.width * 0.9, 5);
+  context.restore();
 }
 
 function drawLoftBackWall(width, height) {
@@ -272,5 +347,43 @@ function drawSpool(x, y, variant) {
   context.restore();
 }
 
-window.addEventListener("resize", resizeCanvas);
+window.addEventListener("keydown", (event) => {
+  if (
+    event.code === "ArrowUp" ||
+    event.code === "ArrowDown" ||
+    event.code === "ArrowLeft" ||
+    event.code === "ArrowRight" ||
+    event.code === "KeyW" ||
+    event.code === "KeyA" ||
+    event.code === "KeyS" ||
+    event.code === "KeyD"
+  ) {
+    event.preventDefault();
+  }
+  keys.add(event.code);
+});
+
+window.addEventListener("keyup", (event) => {
+  keys.delete(event.code);
+});
+
+window.addEventListener("blur", () => keys.clear());
+window.addEventListener("resize", () => {
+  resizeCanvas();
+  drawEnvironment();
+});
+
+let previousTime = 0;
+
+function gameLoop(currentTime) {
+  const deltaTime = Math.min((currentTime - previousTime) / 1000 || 0, 0.05);
+  previousTime = currentTime;
+
+  updatePlayer(deltaTime);
+  drawEnvironment();
+  requestAnimationFrame(gameLoop);
+}
+
 resizeCanvas();
+drawEnvironment();
+requestAnimationFrame(gameLoop);

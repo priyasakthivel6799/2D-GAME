@@ -103,6 +103,22 @@ body {
   backdrop-filter: blur(4px);
 }
 
+.level-label {
+  grid-column: 1 / -1;
+  color: #f1dca8;
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-align: center;
+  text-transform: uppercase;
+}
+
+.level-label span {
+  margin-left: 7px;
+  color: #c7b58d;
+  font-weight: 600;
+}
+
 .loft-controls label {
   display: grid;
   gap: 5px;

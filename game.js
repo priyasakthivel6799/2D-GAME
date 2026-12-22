@@ -19,8 +19,8 @@ const player = {
 };
 
 const loftElements = {
-  weightA: { xPercent: 25, yPercent: 0.36, dragging: false },
-  weightB: { xPercent: 75, yPercent: 0.36, dragging: false },
+  weightA: { node: 0, xPercent: 32, yPercent: 0.36, dragging: false },
+  weightB: { node: 1, xPercent: 68, yPercent: 0.36, dragging: false },
   shuttle: { xPercent: 50, yPercent: 0.61, dragging: false },
   metronomeTime: 0,
 };
@@ -381,6 +381,28 @@ function drawCheckeredBanner(width, roadTop) {
 function drawInteractiveLoftElements(width, height) {
   loftElements.metronomeTime += 0.016;
 
+  const railY = height * 0.36;
+  const nodeLeft = width * 0.32;
+  const nodeRight = width * 0.68;
+
+  context.strokeStyle = "#d7bd78";
+  context.lineWidth = 5;
+  context.beginPath();
+  context.moveTo(nodeLeft, railY - 28);
+  context.lineTo(nodeRight, railY - 28);
+  context.stroke();
+
+  [nodeLeft, nodeRight].forEach((nodeX, index) => {
+    context.fillStyle = index === 0 ? "#c75a4d" : "#5e8a75";
+    context.beginPath();
+    context.arc(nodeX, railY - 28, 9, 0, Math.PI * 2);
+    context.fill();
+    context.fillStyle = "#f1dca8";
+    context.font = "700 11px Arial";
+    context.textAlign = "center";
+    context.fillText(String(index + 1), nodeX, railY - 44);
+  });
+
   drawPendulumWeight(
     width * loftElements.weightA.xPercent / 100,
     height * loftElements.weightA.yPercent,
@@ -513,16 +535,22 @@ const weightBInput = document.getElementById("weight-b-position");
 const shuttleInput = document.getElementById("shuttle-position");
 
 weightAInput.addEventListener("input", () => {
-  loftElements.weightA.xPercent = Number(weightAInput.value);
+  setWeightNode(loftElements.weightA, Number(weightAInput.value), weightAInput);
 });
 
 weightBInput.addEventListener("input", () => {
-  loftElements.weightB.xPercent = Number(weightBInput.value);
+  setWeightNode(loftElements.weightB, Number(weightBInput.value), weightBInput);
 });
 
 shuttleInput.addEventListener("input", () => {
   loftElements.shuttle.xPercent = Number(shuttleInput.value);
 });
+
+function setWeightNode(weight, node, input) {
+  weight.node = node === 1 ? 1 : 0;
+  weight.xPercent = weight.node === 0 ? 32 : 68;
+  input.value = String(weight.node);
+}
 
 function canvasPoint(event) {
   const bounds = canvas.getBoundingClientRect();
@@ -563,12 +591,13 @@ canvas.addEventListener("pointermove", (event) => {
     if (!element.dragging) return;
     dragged = true;
 
-    element.xPercent = Math.max(8, Math.min(92, point.x / width * 100));
-    element.yPercent = Math.max(0.12, Math.min(0.78, point.y / height));
-
-    if (element === loftElements.weightA) weightAInput.value = String(Math.round(element.xPercent));
-    if (element === loftElements.weightB) weightBInput.value = String(Math.round(element.xPercent));
-    if (element === loftElements.shuttle) shuttleInput.value = String(Math.round(element.xPercent));
+    if (element === loftElements.shuttle) {
+      element.xPercent = Math.max(8, Math.min(92, point.x / width * 100));
+      element.yPercent = Math.max(0.12, Math.min(0.78, point.y / height));
+      shuttleInput.value = String(Math.round(element.xPercent));
+    } else {
+      element.xPercent = Math.max(32, Math.min(68, point.x / width * 100));
+    }
   });
 
   if (!dragged) {
@@ -587,6 +616,14 @@ canvas.addEventListener("pointermove", (event) => {
 
 canvas.addEventListener("pointerup", (event) => {
   [loftElements.weightA, loftElements.weightB, loftElements.shuttle].forEach((element) => {
+    if (element.dragging && element !== loftElements.shuttle) {
+      const node = element.xPercent < 50 ? 0 : 1;
+      setWeightNode(
+        element,
+        node,
+        element === loftElements.weightA ? weightAInput : weightBInput
+      );
+    }
     element.dragging = false;
   });
   canvas.style.cursor = "default";

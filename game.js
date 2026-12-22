@@ -25,11 +25,19 @@ const loftElements = {
   metronomeTime: 0,
 };
 
+const cadence = {
+  time: 0,
+  interval: 2,
+  targetNode: 0,
+  intervals: [2, 1.45, 1.8, 1.15],
+  step: 0,
+};
+
 const racingPlatforms = [
-  { x: 0.08, y: 0.34, width: 0.18, height: 0.09, moveX: 0.04, moveY: 0.01, speed: 0.9, phase: 0, color: "#c75a4d" },
-  { x: 0.68, y: 0.42, width: 0.16, height: 0.08, moveX: 0.02, moveY: 0.035, speed: 1.25, phase: 1.8, color: "#5e8a75" },
-  { x: 0.36, y: 0.56, width: 0.28, height: 0.075, moveX: 0.05, moveY: 0, speed: 0.65, phase: 3.2, color: "#80629f" },
-  { x: 0.14, y: 0.72, width: 0.14, height: 0.07, moveX: 0.01, moveY: 0.02, speed: 1.6, phase: 4.1, color: "#d4a84f" },
+  { x: 0.08, y: 0.34, width: 0.18, height: 0.09, moveX: 0.04, moveY: 0.01, speed: 0.9, tempo: 1.8, phase: 0, color: "#c75a4d" },
+  { x: 0.68, y: 0.42, width: 0.16, height: 0.08, moveX: 0.02, moveY: 0.035, speed: 1.25, tempo: 1.35, phase: 1.8, color: "#5e8a75" },
+  { x: 0.36, y: 0.56, width: 0.28, height: 0.075, moveX: 0.05, moveY: 0, speed: 0.65, tempo: 2.2, phase: 3.2, color: "#80629f" },
+  { x: 0.14, y: 0.72, width: 0.14, height: 0.07, moveX: 0.01, moveY: 0.02, speed: 1.6, tempo: 1.1, phase: 4.1, color: "#d4a84f" },
 ];
 let platformTime = 0;
 
@@ -365,17 +373,19 @@ function getPlatformBounds(platform, width, height) {
 function drawRacingPlatforms(width, height) {
   racingPlatforms.forEach((platform, index) => {
     const bounds = getPlatformBounds(platform, width, height);
+    const active = isPlatformCadenceActive(platform);
+    const matched = isCadenceMatched();
 
     context.fillStyle = "rgba(26, 21, 24, 0.32)";
     context.fillRect(bounds.x + 5, bounds.y + 8, bounds.width, bounds.height);
 
-    context.fillStyle = platform.color;
+    context.fillStyle = active && matched ? "#73a66f" : platform.color;
     context.fillRect(bounds.x, bounds.y, bounds.width, bounds.height);
 
     context.fillStyle = "rgba(255, 237, 183, 0.24)";
     context.fillRect(bounds.x + 4, bounds.y + 4, bounds.width - 8, 5);
 
-    context.strokeStyle = "#d7bd78";
+    context.strokeStyle = active ? (matched ? "#c8edaa" : "#f0c45c") : "#6f6251";
     context.lineWidth = 4;
     context.strokeRect(bounds.x, bounds.y, bounds.width, bounds.height);
 
@@ -393,6 +403,34 @@ function drawRacingPlatforms(width, height) {
   });
 }
 
+function isCadenceMatched() {
+  if (cadence.targetNode === 0) {
+    return loftElements.weightA.node === 0 && loftElements.weightB.node === 1;
+  }
+  return loftElements.weightA.node === 1 && loftElements.weightB.node === 0;
+}
+
+function isPlatformCadenceActive(platform) {
+  return Math.sin(platformTime * platform.tempo + platform.phase) > -0.15;
+}
+
+function updateCadence(deltaTime) {
+  cadence.time += deltaTime;
+  if (cadence.time >= cadence.interval) {
+    cadence.time -= cadence.interval;
+    cadence.targetNode = 1 - cadence.targetNode;
+    cadence.step = (cadence.step + 1) % cadence.intervals.length;
+    cadence.interval = cadence.intervals[cadence.step];
+  }
+
+  const status = document.getElementById("cadence-status");
+  const matched = isCadenceMatched();
+  status.classList.toggle("synced", matched);
+  status.textContent = matched
+    ? `Cadence Synced - Node ${cadence.targetNode + 1}`
+    : `Cadence: Node ${cadence.targetNode + 1} - Align both weights`;
+}
+
 function restrictPlayerToPlatforms() {
   const width = canvas.clientWidth;
   const height = canvas.clientHeight;
@@ -404,6 +442,10 @@ function restrictPlayerToPlatforms() {
 
   racingPlatforms.forEach((platform) => {
     const bounds = getPlatformBounds(platform, width, height);
+    if (isPlatformCadenceActive(platform) && isCadenceMatched()) {
+      return;
+    }
+
     const overlapsX = player.x + halfWidth > bounds.x && player.x - halfWidth < bounds.x + bounds.width;
     const overlapsY = player.y + halfHeight > bounds.y && player.y - halfHeight < bounds.y + bounds.height;
 
@@ -722,6 +764,7 @@ function gameLoop(currentTime) {
   const deltaTime = Math.min((currentTime - previousTime) / 1000 || 0, 0.05);
   previousTime = currentTime;
   platformTime += deltaTime;
+  updateCadence(deltaTime);
 
   updatePlayer(deltaTime);
   drawEnvironment();

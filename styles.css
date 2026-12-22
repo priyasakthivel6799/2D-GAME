@@ -119,6 +119,28 @@ body {
   font-weight: 600;
 }
 
+.cadence-status {
+  grid-column: 1 / -1;
+  min-height: 22px;
+  display: grid;
+  place-items: center;
+  border: 1px solid rgba(241, 220, 168, 0.28);
+  border-radius: 5px;
+  color: #f1dca8;
+  background: rgba(48, 38, 32, 0.72);
+  font-size: 0.66rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-align: center;
+  text-transform: uppercase;
+}
+
+.cadence-status.synced {
+  color: #e8f4dc;
+  border-color: #83ad78;
+  background: rgba(70, 112, 80, 0.82);
+}
+
 .loft-controls label {
   display: grid;
   gap: 5px;

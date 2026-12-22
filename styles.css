@@ -235,3 +235,48 @@ body {
   accent-color: #c75a4d;
   cursor: pointer;
 }
+
+.game-end-panel {
+  position: absolute;
+  inset: 50% auto auto 50%;
+  z-index: 10;
+  width: min(360px, calc(100% - 32px));
+  transform: translate(-50%, -50%);
+  display: grid;
+  gap: 10px;
+  padding: 22px;
+  border: 2px solid #d7bd78;
+  border-radius: 12px;
+  background: rgba(43, 35, 31, 0.96);
+  box-shadow: 0 20px 55px rgba(0, 0, 0, 0.48);
+  text-align: center;
+}
+
+.game-end-panel[hidden] {
+  display: none;
+}
+
+.game-end-panel strong {
+  color: #f1dca8;
+  font-size: 1.35rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.game-end-panel p {
+  margin: 0;
+  color: #ddd1b5;
+  line-height: 1.5;
+}
+
+.game-end-panel button {
+  justify-self: center;
+  min-width: 150px;
+  padding: 10px 16px;
+  border: 1px solid #d7bd78;
+  border-radius: 7px;
+  color: #302921;
+  background: #d7bd78;
+  font-weight: 800;
+  cursor: pointer;
+}

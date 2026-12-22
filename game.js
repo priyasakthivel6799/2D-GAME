@@ -55,6 +55,8 @@ const raceState = {
   level: 1,
   obstacleHitCooldown: 0,
   platformScoreCooldown: new Set(),
+  syncedCrossings: 0,
+  status: "playing",
 };
 
 const warpObstacles = [
@@ -74,6 +76,29 @@ const racingPlatforms = [
   { x: 0.38, y: 0.76, width: 0.18, height: 0.065, moveX: 0.06, moveY: 0.012, speed: 0.75, tempo: 1.25, phase: 1.1, requiredNode: 2, pattern: "zigzag", color: "#678fab" },
   { x: 0.64, y: 0.82, width: 0.11, height: 0.06, moveX: 0.018, moveY: 0.018, speed: 2.1, tempo: 1.75, phase: 3.7, requiredNode: 3, pattern: "pendulum", color: "#ba5c62" },
 ];
+
+const levelPlatforms = [
+  null,
+  [
+    { x: 0.12, y: 0.70, width: 0.14, height: 0.065, moveX: 0.04, moveY: 0.015, speed: 1.15, tempo: 1.5, phase: 0.4, requiredNode: 0, pattern: "zigzag", color: "#c75a4d" },
+    { x: 0.31, y: 0.60, width: 0.14, height: 0.065, moveX: 0.055, moveY: 0.018, speed: 1.35, tempo: 1.8, phase: 2.1, requiredNode: 1, pattern: "pendulum", color: "#80629f" },
+    { x: 0.50, y: 0.50, width: 0.16, height: 0.068, moveX: 0.045, moveY: 0.028, speed: 1.7, tempo: 2.1, phase: 3.2, requiredNode: 2, pattern: "orbit", color: "#5e8a75" },
+    { x: 0.68, y: 0.39, width: 0.13, height: 0.065, moveX: 0.038, moveY: 0.02, speed: 2.05, tempo: 1.35, phase: 4.6, requiredNode: 3, pattern: "vertical", color: "#d4a84f" },
+    { x: 0.46, y: 0.27, width: 0.18, height: 0.065, moveX: 0.06, moveY: 0.032, speed: 2.25, tempo: 2.2, phase: 5.4, requiredNode: 0, pattern: "orbit", color: "#ba5c62" },
+  ],
+];
+
+const levelWarpObstacles = [
+  null,
+  [
+    { x: 0.22, y: 0.64, width: 0.20, height: 0.018, angle: 0.38, speed: 1.2, phase: 0.2, color: "#e47a68" },
+    { x: 0.58, y: 0.55, width: 0.22, height: 0.018, angle: -0.48, speed: 1.45, phase: 1.7, color: "#78a9a0" },
+    { x: 0.34, y: 0.42, width: 0.18, height: 0.018, angle: 0.72, speed: 1.65, phase: 3.1, color: "#c7a05a" },
+    { x: 0.70, y: 0.31, width: 0.15, height: 0.018, angle: -0.28, speed: 1.8, phase: 4.4, color: "#9c82bd" },
+  ],
+];
+levelPlatforms[0] = racingPlatforms.map((platform) => ({ ...platform }));
+levelWarpObstacles[0] = warpObstacles.map((obstacle) => ({ ...obstacle }));
 let platformTime = 0;
 
 function resizeCanvas() {
@@ -121,6 +146,7 @@ function drawEnvironment() {
   drawInteractiveLoftElements(width, height);
   drawRacingPlatforms(width, height);
   drawWarpObstacles(width, height);
+  drawFinishGate(width, height);
   drawEmpPulse(width, height);
   drawPlayer();
 }
@@ -460,6 +486,24 @@ function drawRaceTrack(width, height, roadTop, roadBottom, topWidth, bottomWidth
   context.setLineDash([]);
 }
 
+function drawFinishGate(width, height) {
+  const y = height * 0.105;
+  const gateWidth = width * 0.18;
+  const x = width / 2 - gateWidth / 2;
+
+  context.fillStyle = raceState.status === "playing" ? "#d7bd78" : "#73a66f";
+  context.fillRect(x, y - 8, gateWidth, 8);
+  context.fillStyle = "#f1dca8";
+  context.font = "800 11px Arial";
+  context.textAlign = "center";
+  context.fillText("FINISH / LOFT EXIT", width / 2, y - 16);
+
+  for (let col = 0; col < 10; col++) {
+    context.fillStyle = col % 2 === 0 ? "#302d35" : "#f1dca8";
+    context.fillRect(x + col * gateWidth / 10, y, gateWidth / 10, 14);
+  }
+}
+
 function getWarpObstacleBounds(obstacle, width, height) {
   const sway = Math.sin(platformTime * obstacle.speed + obstacle.phase);
   return {
@@ -630,6 +674,91 @@ function updateEmp(deltaTime) {
   }
 }
 
+function loadLevel(level) {
+  raceState.level = level;
+  raceState.countdown = level === 1 ? 90 : 70;
+  raceState.score = level === 1 ? raceState.score : raceState.score;
+  raceState.status = "playing";
+  raceState.syncedCrossings = 0;
+  raceState.platformScoreCooldown.clear();
+  raceState.obstacleHitCooldown = 0;
+  player.x = canvas.clientWidth / 2;
+  player.y = canvas.clientHeight * 0.72;
+  player.velocityX = 0;
+  player.velocityY = 0;
+  platformTime = 0;
+  cadence.step = 0;
+  cadence.targetNode = cadence.sequence[0];
+  cadence.interval = cadence.intervals[0];
+  cadence.time = 0;
+  emp.time = 0;
+  emp.cycle = level === 1 ? 14 : 10.5;
+  emp.warning = emp.cycle - 4;
+  emp.activeStart = emp.cycle - 2;
+
+  if (level === 2) {
+    racingPlatforms.splice(0, racingPlatforms.length, ...levelPlatforms[1]);
+    warpObstacles.splice(0, warpObstacles.length, ...levelWarpObstacles[1]);
+  } else {
+    racingPlatforms.splice(0, racingPlatforms.length, ...levelPlatforms[0].map((platform) => ({ ...platform })));
+    warpObstacles.splice(0, warpObstacles.length, ...levelWarpObstacles[0].map((obstacle) => ({ ...obstacle })));
+  }
+
+  const panel = document.getElementById("game-end-panel");
+  panel.hidden = true;
+  document.querySelector(".level-label").innerHTML =
+    `Level ${level} <span>${level === 1 ? "Four-Node Metronome" : "Rapid Loom Trial"}</span>`;
+  updateHud();
+}
+
+function showGameEnd(won) {
+  if (raceState.status !== "playing") return;
+  raceState.status = won ? "won" : "gameover";
+  raceState.score += won ? 1000 + Math.ceil(raceState.countdown * 10) : 0;
+
+  const panel = document.getElementById("game-end-panel");
+  const title = document.getElementById("game-end-title");
+  const message = document.getElementById("game-end-message");
+  const button = document.getElementById("restart-button");
+
+  panel.hidden = false;
+  if (won && raceState.level === 1) {
+    title.textContent = "Level 1 Complete";
+    message.textContent = `Score: ${raceState.score}. Continue to the faster Level 2 course.`;
+    button.textContent = "Enter Level 2";
+  } else if (won) {
+    title.textContent = "Victory";
+    message.textContent = `The loft champion has finished both levels with ${raceState.score} points.`;
+    button.textContent = "Race Again";
+  } else {
+    title.textContent = "Game Over";
+    message.textContent = "The race clock reached zero before the finish gate.";
+    button.textContent = "Restart Level";
+  }
+  updateHud();
+}
+
+function updateRaceProgress() {
+  if (raceState.status !== "playing") return;
+
+  if (raceState.countdown <= 0) {
+    showGameEnd(false);
+    return;
+  }
+
+  const finishY = canvas.clientHeight * 0.105;
+  if (player.y - player.height / 2 <= finishY + 18) {
+    const requiredCrossings = raceState.level === 1 ? 3 : 4;
+    const synchronized = isCadenceMatched() && raceState.syncedCrossings >= requiredCrossings;
+    if (synchronized) {
+      showGameEnd(true);
+    } else {
+      player.y = finishY + player.height + 24;
+      raceState.score = Math.max(0, raceState.score - 150);
+    }
+  }
+}
+
 function updateHud() {
   const score = document.getElementById("hud-score");
   const time = document.getElementById("hud-time");
@@ -704,6 +833,7 @@ function restrictPlayerToPlatforms() {
       const overlapsY = player.y + halfHeight > bounds.y && player.y - halfHeight < bounds.y + bounds.height;
       if (overlapsX && overlapsY && !raceState.platformScoreCooldown.has(platformIndex)) {
         raceState.score += 125;
+        raceState.syncedCrossings += 1;
         raceState.platformScoreCooldown.add(platformIndex);
       }
       return;
@@ -937,6 +1067,13 @@ function drawSpool(x, y, variant) {
 }
 
 window.addEventListener("keydown", (event) => {
+  if (event.code === "KeyR" && raceState.status !== "playing") {
+    if (raceState.status === "won" && raceState.level === 1) loadLevel(2);
+    else if (raceState.status === "won") {
+      raceState.score = 0;
+      loadLevel(1);
+    } else loadLevel(raceState.level);
+  }
   if (
     event.code === "ArrowUp" ||
     event.code === "ArrowDown" ||
@@ -1099,17 +1236,32 @@ canvas.addEventListener("pointercancel", () => {
   canvas.style.cursor = "default";
 });
 
+document.getElementById("restart-button").addEventListener("click", () => {
+  if (raceState.status === "won" && raceState.level === 1) {
+    loadLevel(2);
+  } else if (raceState.status === "won") {
+    raceState.score = 0;
+    loadLevel(1);
+  } else {
+    if (raceState.level === 1) raceState.score = 0;
+    loadLevel(raceState.level);
+  }
+});
+
 let previousTime = 0;
 
 function gameLoop(currentTime) {
   const deltaTime = Math.min((currentTime - previousTime) / 1000 || 0, 0.05);
   previousTime = currentTime;
   platformTime += deltaTime;
-  raceState.countdown = Math.max(0, raceState.countdown - deltaTime);
+  if (raceState.status === "playing") {
+    raceState.countdown = Math.max(0, raceState.countdown - deltaTime);
+  }
   updateCadence(deltaTime);
   updateEmp(deltaTime);
 
   updatePlayer(deltaTime);
+  updateRaceProgress();
   drawEnvironment();
   requestAnimationFrame(gameLoop);
 }

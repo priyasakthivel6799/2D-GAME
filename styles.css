@@ -141,6 +141,14 @@ body {
   background: rgba(70, 112, 80, 0.82);
 }
 
+.level-objective {
+  grid-column: 1 / -1;
+  color: #d8cba9;
+  font-size: 0.62rem;
+  line-height: 1.25;
+  text-align: center;
+}
+
 .loft-controls label {
   display: grid;
   gap: 5px;

@@ -19,8 +19,9 @@ const player = {
 };
 
 const loftElements = {
-  weightA: { node: 0, xPercent: 32, yPercent: 0.36, dragging: false },
-  weightB: { node: 1, xPercent: 68, yPercent: 0.36, dragging: false },
+  weightA: { node: 0, xPercent: 24, yPercent: 0.36, dragging: false },
+  weightB: { node: 1, xPercent: 42, yPercent: 0.36, dragging: false },
+  weightC: { node: 2, xPercent: 60, yPercent: 0.36, dragging: false },
   shuttle: { xPercent: 50, yPercent: 0.61, dragging: false },
   metronomeTime: 0,
 };
@@ -30,14 +31,15 @@ const cadence = {
   interval: 2,
   targetNode: 0,
   intervals: [2, 1.45, 1.8, 1.15],
+  sequence: [0, 2, 1, 3],
   step: 0,
 };
 
 const racingPlatforms = [
-  { x: 0.08, y: 0.34, width: 0.18, height: 0.09, moveX: 0.04, moveY: 0.01, speed: 0.9, tempo: 1.8, phase: 0, color: "#c75a4d" },
-  { x: 0.68, y: 0.42, width: 0.16, height: 0.08, moveX: 0.02, moveY: 0.035, speed: 1.25, tempo: 1.35, phase: 1.8, color: "#5e8a75" },
-  { x: 0.36, y: 0.56, width: 0.28, height: 0.075, moveX: 0.05, moveY: 0, speed: 0.65, tempo: 2.2, phase: 3.2, color: "#80629f" },
-  { x: 0.14, y: 0.72, width: 0.14, height: 0.07, moveX: 0.01, moveY: 0.02, speed: 1.6, tempo: 1.1, phase: 4.1, color: "#d4a84f" },
+  { x: 0.08, y: 0.34, width: 0.18, height: 0.09, moveX: 0.04, moveY: 0.01, speed: 0.9, tempo: 1.8, phase: 0, requiredNode: 0, color: "#c75a4d" },
+  { x: 0.68, y: 0.42, width: 0.16, height: 0.08, moveX: 0.02, moveY: 0.035, speed: 1.25, tempo: 1.35, phase: 1.8, requiredNode: 2, color: "#5e8a75" },
+  { x: 0.36, y: 0.56, width: 0.28, height: 0.075, moveX: 0.05, moveY: 0, speed: 0.65, tempo: 2.2, phase: 3.2, requiredNode: 1, color: "#80629f" },
+  { x: 0.14, y: 0.72, width: 0.14, height: 0.07, moveX: 0.01, moveY: 0.02, speed: 1.6, tempo: 1.1, phase: 4.1, requiredNode: 3, color: "#d4a84f" },
 ];
 let platformTime = 0;
 
@@ -374,7 +376,7 @@ function drawRacingPlatforms(width, height) {
   racingPlatforms.forEach((platform, index) => {
     const bounds = getPlatformBounds(platform, width, height);
     const active = isPlatformCadenceActive(platform);
-    const matched = isCadenceMatched();
+    const matched = isPlatformCadenceMatched(platform);
 
     context.fillStyle = "rgba(26, 21, 24, 0.32)";
     context.fillRect(bounds.x + 5, bounds.y + 8, bounds.width, bounds.height);
@@ -392,7 +394,7 @@ function drawRacingPlatforms(width, height) {
     context.fillStyle = "#f1dca8";
     context.font = "800 10px Arial";
     context.textAlign = "center";
-    context.fillText(`P${index + 1}`, bounds.x + bounds.width / 2, bounds.y + bounds.height / 2 + 4);
+    context.fillText(`P${index + 1} / N${platform.requiredNode + 1}`, bounds.x + bounds.width / 2, bounds.y + bounds.height / 2 + 4);
 
     context.fillStyle = "#4a3021";
     const legs = 3;
@@ -404,10 +406,16 @@ function drawRacingPlatforms(width, height) {
 }
 
 function isCadenceMatched() {
-  if (cadence.targetNode === 0) {
-    return loftElements.weightA.node === 0 && loftElements.weightB.node === 1;
-  }
-  return loftElements.weightA.node === 1 && loftElements.weightB.node === 0;
+  return loftElements.weightA.node === cadence.targetNode &&
+    loftElements.weightB.node === cadence.targetNode &&
+    loftElements.weightC.node === cadence.targetNode;
+}
+
+function isPlatformCadenceMatched(platform) {
+  return cadence.targetNode === platform.requiredNode &&
+    loftElements.weightA.node === platform.requiredNode &&
+    loftElements.weightB.node === platform.requiredNode &&
+    loftElements.weightC.node === platform.requiredNode;
 }
 
 function isPlatformCadenceActive(platform) {
@@ -418,9 +426,9 @@ function updateCadence(deltaTime) {
   cadence.time += deltaTime;
   if (cadence.time >= cadence.interval) {
     cadence.time -= cadence.interval;
-    cadence.targetNode = 1 - cadence.targetNode;
     cadence.step = (cadence.step + 1) % cadence.intervals.length;
     cadence.interval = cadence.intervals[cadence.step];
+    cadence.targetNode = cadence.sequence[cadence.step];
   }
 
   const status = document.getElementById("cadence-status");
@@ -442,7 +450,7 @@ function restrictPlayerToPlatforms() {
 
   racingPlatforms.forEach((platform) => {
     const bounds = getPlatformBounds(platform, width, height);
-    if (isPlatformCadenceActive(platform) && isCadenceMatched()) {
+    if (isPlatformCadenceActive(platform) && isPlatformCadenceMatched(platform)) {
       return;
     }
 
@@ -501,20 +509,20 @@ function drawInteractiveLoftElements(width, height) {
   loftElements.metronomeTime += 0.016;
 
   const railY = height * 0.36;
-  const nodeLeft = width * 0.32;
-  const nodeRight = width * 0.68;
+  const nodePositions = [0.24, 0.42, 0.60, 0.78].map((position) => width * position);
 
   context.strokeStyle = "#d7bd78";
   context.lineWidth = 5;
   context.beginPath();
-  context.moveTo(nodeLeft, railY - 28);
-  context.lineTo(nodeRight, railY - 28);
+  context.moveTo(nodePositions[0], railY - 28);
+  context.lineTo(nodePositions[3], railY - 28);
   context.stroke();
 
-  [nodeLeft, nodeRight].forEach((nodeX, index) => {
-    context.fillStyle = index === 0 ? "#c75a4d" : "#5e8a75";
+  nodePositions.forEach((nodeX, index) => {
+    const active = index === cadence.targetNode;
+    context.fillStyle = active ? "#f1dca8" : ["#c75a4d", "#5e8a75", "#80629f", "#d4a84f"][index];
     context.beginPath();
-    context.arc(nodeX, railY - 28, 9, 0, Math.PI * 2);
+    context.arc(nodeX, railY - 28, active ? 11 : 9, 0, Math.PI * 2);
     context.fill();
     context.fillStyle = "#f1dca8";
     context.font = "700 11px Arial";
@@ -535,6 +543,13 @@ function drawInteractiveLoftElements(width, height) {
     height,
     "#5e8a75",
     loftElements.metronomeTime + 1.2
+  );
+  drawPendulumWeight(
+    width * loftElements.weightC.xPercent / 100,
+    height * loftElements.weightC.yPercent,
+    height,
+    "#80629f",
+    loftElements.metronomeTime + 2.4
   );
 
   const shuttleBeat = Math.sin(loftElements.metronomeTime * 2.4);
@@ -651,6 +666,7 @@ window.addEventListener("resize", () => {
 
 const weightAInput = document.getElementById("weight-a-position");
 const weightBInput = document.getElementById("weight-b-position");
+const weightCInput = document.getElementById("weight-c-position");
 const shuttleInput = document.getElementById("shuttle-position");
 
 weightAInput.addEventListener("input", () => {
@@ -661,13 +677,17 @@ weightBInput.addEventListener("input", () => {
   setWeightNode(loftElements.weightB, Number(weightBInput.value), weightBInput);
 });
 
+weightCInput.addEventListener("input", () => {
+  setWeightNode(loftElements.weightC, Number(weightCInput.value), weightCInput);
+});
+
 shuttleInput.addEventListener("input", () => {
   loftElements.shuttle.xPercent = Number(shuttleInput.value);
 });
 
 function setWeightNode(weight, node, input) {
-  weight.node = node === 1 ? 1 : 0;
-  weight.xPercent = weight.node === 0 ? 32 : 68;
+  weight.node = Math.max(0, Math.min(3, Math.round(node)));
+  weight.xPercent = [24, 42, 60, 78][weight.node];
   input.value = String(weight.node);
 }
 
@@ -686,6 +706,7 @@ canvas.addEventListener("pointerdown", (event) => {
   const targets = [
     { element: loftElements.weightA, x: width * loftElements.weightA.xPercent / 100, y: height * loftElements.weightA.yPercent },
     { element: loftElements.weightB, x: width * loftElements.weightB.xPercent / 100, y: height * loftElements.weightB.yPercent },
+    { element: loftElements.weightC, x: width * loftElements.weightC.xPercent / 100, y: height * loftElements.weightC.yPercent },
     { element: loftElements.shuttle, x: width * loftElements.shuttle.xPercent / 100, y: height * loftElements.shuttle.yPercent },
   ];
 
@@ -706,7 +727,7 @@ canvas.addEventListener("pointermove", (event) => {
   const height = canvas.clientHeight;
   let dragged = false;
 
-  [loftElements.weightA, loftElements.weightB, loftElements.shuttle].forEach((element) => {
+  [loftElements.weightA, loftElements.weightB, loftElements.weightC, loftElements.shuttle].forEach((element) => {
     if (!element.dragging) return;
     dragged = true;
 
@@ -715,7 +736,7 @@ canvas.addEventListener("pointermove", (event) => {
       element.yPercent = Math.max(0.12, Math.min(0.78, point.y / height));
       shuttleInput.value = String(Math.round(element.xPercent));
     } else {
-      element.xPercent = Math.max(32, Math.min(68, point.x / width * 100));
+      element.xPercent = Math.max(24, Math.min(78, point.x / width * 100));
     }
   });
 
@@ -723,6 +744,7 @@ canvas.addEventListener("pointermove", (event) => {
     const targets = [
       { x: width * loftElements.weightA.xPercent / 100, y: height * loftElements.weightA.yPercent },
       { x: width * loftElements.weightB.xPercent / 100, y: height * loftElements.weightB.yPercent },
+      { x: width * loftElements.weightC.xPercent / 100, y: height * loftElements.weightC.yPercent },
       { x: width * loftElements.shuttle.xPercent / 100, y: height * loftElements.shuttle.yPercent },
     ];
     canvas.style.cursor = targets.some((target) => Math.hypot(point.x - target.x, point.y - target.y) <= 38)
@@ -734,13 +756,15 @@ canvas.addEventListener("pointermove", (event) => {
 });
 
 canvas.addEventListener("pointerup", (event) => {
-  [loftElements.weightA, loftElements.weightB, loftElements.shuttle].forEach((element) => {
+  [loftElements.weightA, loftElements.weightB, loftElements.weightC, loftElements.shuttle].forEach((element) => {
     if (element.dragging && element !== loftElements.shuttle) {
-      const node = element.xPercent < 50 ? 0 : 1;
+      const node = [24, 42, 60, 78].reduce((nearest, position, index) =>
+        Math.abs(position - element.xPercent) < Math.abs([24, 42, 60, 78][nearest] - element.xPercent) ? index : nearest, 0);
       setWeightNode(
         element,
         node,
-        element === loftElements.weightA ? weightAInput : weightBInput
+        element === loftElements.weightA ? weightAInput :
+        element === loftElements.weightB ? weightBInput : weightCInput
       );
     }
     element.dragging = false;
@@ -754,6 +778,7 @@ canvas.addEventListener("pointerup", (event) => {
 canvas.addEventListener("pointercancel", () => {
   loftElements.weightA.dragging = false;
   loftElements.weightB.dragging = false;
+  loftElements.weightC.dragging = false;
   loftElements.shuttle.dragging = false;
   canvas.style.cursor = "default";
 });

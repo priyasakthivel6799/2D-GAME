@@ -53,6 +53,8 @@ const raceState = {
   score: 0,
   countdown: 90,
   level: 1,
+  tempoScale: 1,
+  hazardHits: 0,
   obstacleHitCooldown: 0,
   platformScoreCooldown: new Set(),
   syncedCrossings: 0,

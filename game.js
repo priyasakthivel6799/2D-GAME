@@ -680,6 +680,8 @@ function loadLevel(level) {
   raceState.level = level;
   raceState.countdown = level === 1 ? 90 : 70;
   raceState.score = level === 1 ? raceState.score : raceState.score;
+  raceState.tempoScale = level === 1 ? 1 : 1.12;
+  raceState.hazardHits = 0;
   raceState.status = "playing";
   raceState.syncedCrossings = 0;
   raceState.platformScoreCooldown.clear();
@@ -708,6 +710,10 @@ function loadLevel(level) {
 
   const panel = document.getElementById("game-end-panel");
   panel.hidden = true;
+  const progress = document.getElementById("level2-progress");
+  progress.hidden = level !== 2;
+  document.getElementById("crossing-count").textContent = "0 / 4";
+  document.querySelectorAll(".crossing-track i").forEach((marker) => marker.classList.remove("complete"));
   document.querySelector(".level-label").innerHTML =
     `Level ${level} <span>${level === 1 ? "Four-Node Metronome" : "Rapid Loom Trial"}</span>`;
   updateHud();

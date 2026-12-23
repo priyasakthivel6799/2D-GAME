@@ -743,6 +743,10 @@ function loadLevel(level) {
   document.querySelectorAll(".crossing-track i").forEach((marker) => marker.classList.remove("complete"));
   document.querySelector(".level-label").innerHTML =
     `Level ${level} <span>${level === 1 ? "Four-Node Metronome" : "Rapid Loom Trial"}</span>`;
+  document.querySelector(".level-objective").textContent =
+    level === 2
+      ? "Rapid trial: match each node, cross four glowing platforms, and beat the EMP pulse."
+      : "Move with arrow keys. Match the glowing node, then cross each marked platform.";
   updateHud();
 }
 

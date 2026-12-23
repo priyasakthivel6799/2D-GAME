@@ -775,7 +775,9 @@ function showGameEnd(won) {
     button.textContent = "Race Again";
   } else {
     title.textContent = "Game Over";
-    message.textContent = "The race clock reached zero before the finish gate.";
+    message.textContent = raceState.level === 2
+      ? "The Level 2 clock reached zero before you crossed the finish gate."
+      : "The Level 1 race clock reached zero before the finish gate.";
     button.textContent = "Restart Level";
   }
   updateHud();

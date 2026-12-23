@@ -814,6 +814,7 @@ function updateHud() {
   score.textContent = String(raceState.score).padStart(4, "0");
   const seconds = Math.max(0, Math.ceil(raceState.countdown));
   time.textContent = `${String(Math.floor(seconds / 60)).padStart(2, "0")}:${String(seconds % 60).padStart(2, "0")}`;
+  time.closest("div").classList.toggle("time-warning", seconds <= 15);
   level.textContent = String(raceState.level);
   if (raceState.level === 2) {
     const requiredCrossings = 4;

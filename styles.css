@@ -190,6 +190,18 @@ body {
   text-shadow: 0 0 9px #72baff;
 }
 
+.game-hud .time-warning strong {
+  color: #ff9e78;
+  text-shadow: 0 0 8px rgba(255, 110, 76, 0.62);
+  animation: timer-pulse 0.7s ease-in-out infinite alternate;
+}
+
+@keyframes timer-pulse {
+  to {
+    filter: brightness(1.45);
+  }
+}
+
 .loft-controls {
   position: absolute;
   right: 12px;

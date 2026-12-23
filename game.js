@@ -633,8 +633,8 @@ function updateCadence(deltaTime) {
   const effectiveInterval = cadence.interval * tempoJitter;
   if (cadence.time >= effectiveInterval) {
     cadence.time -= effectiveInterval;
-    cadence.step = (cadence.step + 1) % cadence.intervals.length;
-    cadence.interval = cadence.intervals[cadence.step];
+    cadence.step = (cadence.step + 1) % cadence.sequence.length;
+    cadence.interval = cadence.intervals[cadence.step % cadence.intervals.length];
     cadence.targetNode = cadence.sequence[cadence.step];
   }
 
@@ -695,6 +695,16 @@ function loadLevel(level) {
   cadence.targetNode = cadence.sequence[0];
   cadence.interval = cadence.intervals[0];
   cadence.time = 0;
+  if (level === 2) {
+    cadence.intervals = [1.55, 1.08, 1.42, 0.92];
+    cadence.sequence = [3, 1, 2, 0, 3, 2];
+    cadence.interval = cadence.intervals[0];
+    cadence.targetNode = cadence.sequence[0];
+  } else {
+    cadence.intervals = [2, 1.45, 1.8, 1.15];
+    cadence.sequence = [0, 2, 1, 3];
+    cadence.targetNode = cadence.sequence[0];
+  }
   emp.time = 0;
   emp.cycle = level === 1 ? 14 : 10.5;
   emp.warning = emp.cycle - 4;
@@ -778,6 +788,16 @@ function updateHud() {
   const seconds = Math.max(0, Math.ceil(raceState.countdown));
   time.textContent = `${String(Math.floor(seconds / 60)).padStart(2, "0")}:${String(seconds % 60).padStart(2, "0")}`;
   level.textContent = String(raceState.level);
+  if (raceState.level === 2) {
+    const requiredCrossings = 4;
+    const completed = Math.min(requiredCrossings, raceState.syncedCrossings);
+    document.getElementById("crossing-count").textContent = `${completed} / ${requiredCrossings}`;
+    document.querySelectorAll(".crossing-track i").forEach((marker, index) => {
+      marker.classList.toggle("complete", index < completed);
+    });
+  }
+  document.getElementById("tempo-readout").textContent =
+    `${raceState.tempoScale.toFixed(2)}x`;
   empStatusContainer.classList.toggle("emp-warning", emp.warningActive);
   empStatusContainer.classList.toggle("emp-active", emp.active);
 

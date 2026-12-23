@@ -1124,6 +1124,7 @@ function drawSpool(x, y, variant) {
 
 window.addEventListener("keydown", (event) => {
   if (event.code === "KeyR" && raceState.status !== "playing") {
+    event.preventDefault();
     if (raceState.status === "won" && raceState.level === 1) loadLevel(2);
     else if (raceState.status === "won") {
       raceState.score = 0;

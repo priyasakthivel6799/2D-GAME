@@ -771,7 +771,7 @@ function showGameEnd(won) {
     button.textContent = "Enter Level 2";
   } else if (won) {
     title.textContent = "Victory";
-    message.textContent = `The loft champion has finished both levels with ${raceState.score} points.`;
+    message.textContent = `The loft champion finished Level 2 with ${raceState.score} points and ${raceState.hazardHits} hazard hit${raceState.hazardHits === 1 ? "" : "s"}.`;
     button.textContent = "Race Again";
   } else {
     title.textContent = "Game Over";

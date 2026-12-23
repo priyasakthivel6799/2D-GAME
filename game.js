@@ -195,6 +195,9 @@ function updatePlayer(deltaTime) {
 
 function drawPlayer() {
   context.save();
+  if (raceState.obstacleHitCooldown > 0) {
+    context.globalAlpha = 0.62 + Math.sin(raceState.obstacleHitCooldown * 24) * 0.28;
+  }
   context.translate(player.x, player.y);
   context.scale(player.facing, 1);
 
@@ -709,6 +712,20 @@ function loadLevel(level) {
   emp.cycle = level === 1 ? 14 : 10.5;
   emp.warning = emp.cycle - 4;
   emp.activeStart = emp.cycle - 2;
+  emp.active = false;
+  emp.warningActive = false;
+  emp.wasActive = false;
+  emp.lockedSwitch = null;
+  setMetronomeControlsLocked(false);
+  loftElements.weightA.node = 0;
+  loftElements.weightB.node = 1;
+  loftElements.weightC.node = 2;
+  loftElements.weightA.xPercent = 24;
+  loftElements.weightB.xPercent = 42;
+  loftElements.weightC.xPercent = 60;
+  weightAInput.value = "0";
+  weightBInput.value = "1";
+  weightCInput.value = "2";
 
   if (level === 2) {
     racingPlatforms.splice(0, racingPlatforms.length, ...levelPlatforms[1]);
@@ -732,7 +749,11 @@ function loadLevel(level) {
 function showGameEnd(won) {
   if (raceState.status !== "playing") return;
   raceState.status = won ? "won" : "gameover";
-  raceState.score += won ? 1000 + Math.ceil(raceState.countdown * 10) : 0;
+  if (won) {
+    const levelBonus = raceState.level === 2 ? 1500 : 1000;
+    const hazardPenalty = raceState.level === 2 ? raceState.hazardHits * 50 : 0;
+    raceState.score += levelBonus + Math.ceil(raceState.countdown * 10) - hazardPenalty;
+  }
 
   const panel = document.getElementById("game-end-panel");
   const title = document.getElementById("game-end-title");
@@ -860,7 +881,7 @@ function restrictPlayerToPlatforms() {
       const overlapsX = player.x + halfWidth > bounds.x && player.x - halfWidth < bounds.x + bounds.width;
       const overlapsY = player.y + halfHeight > bounds.y && player.y - halfHeight < bounds.y + bounds.height;
       if (overlapsX && overlapsY && !raceState.platformScoreCooldown.has(platformIndex)) {
-        raceState.score += 125;
+        raceState.score += raceState.level === 2 ? 175 : 125;
         raceState.syncedCrossings += 1;
         raceState.platformScoreCooldown.add(platformIndex);
       }
@@ -911,7 +932,8 @@ function restrictPlayerFromWarpObstacles(width, height, halfWidth, halfHeight) {
     player.velocityY *= -0.25;
 
     if (raceState.obstacleHitCooldown <= 0) {
-      raceState.score = Math.max(0, raceState.score - 75);
+      raceState.score = Math.max(0, raceState.score - (raceState.level === 2 ? 100 : 75));
+      raceState.hazardHits += 1;
       raceState.obstacleHitCooldown = 0.8;
     }
   });

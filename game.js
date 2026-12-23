@@ -1281,7 +1281,7 @@ let previousTime = 0;
 function gameLoop(currentTime) {
   const deltaTime = Math.min((currentTime - previousTime) / 1000 || 0, 0.05);
   previousTime = currentTime;
-  platformTime += deltaTime;
+  platformTime += deltaTime * raceState.tempoScale;
   if (raceState.status === "playing") {
     raceState.countdown = Math.max(0, raceState.countdown - deltaTime);
   }

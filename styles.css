@@ -338,3 +338,10 @@ body {
   font-weight: 800;
   cursor: pointer;
 }
+
+.restart-hint {
+  color: #bda97d;
+  font-size: 0.68rem;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
